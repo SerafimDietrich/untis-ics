@@ -11,6 +11,10 @@ from . import totp as totp_module
 from .models import Lesson
 
 
+SESSION_ERROR_RE = re.compile(r"session|not logged|log ?in|auth|expired|unauthori[sz]ed", re.IGNORECASE)
+OPTIONS_ERROR_RE = re.compile(r"option|unknown method|no such method|undefined method", re.IGNORECASE)
+
+
 class WebUntisError(Exception):
     pass
 
@@ -154,6 +158,8 @@ class WebUntisClient:
                     error=str(error),
                 )
                 time.sleep(0.5 * attempt)
+        if status in (401, 403):
+            raise SessionError(f"HTTP {status}")
         try:
             data = json.loads(raw.decode("utf-8", "replace"))
         except (ValueError, UnicodeDecodeError):
@@ -161,11 +167,9 @@ class WebUntisClient:
         if data.get("error"):
             error = data["error"]
             message = error.get("message") if isinstance(error, dict) else str(error)
-            if status in (401, 403):
+            if SESSION_ERROR_RE.search(message or ""):
                 raise SessionError(message or f"HTTP {status}")
             raise WebUntisError(f"JSON-RPC error in {method}: {message}")
-        if status in (401, 403):
-            raise SessionError(f"HTTP {status}")
         if status >= 400:
             raise WebUntisError(f"HTTP {status} in {method}")
         return data.get("result"), response_headers
@@ -206,14 +210,11 @@ class WebUntisClient:
         try:
             result, _ = self._call(method, params)
             return result
-        except WebUntisError as error:
+        except SessionError as error:
             self.log.info("webuntis_reauthenticate", method=method, error=str(error))
             self.authenticate()
-            try:
-                result, _ = self._call(method, params)
-                return result
-            except WebUntisError:
-                raise error
+            result, _ = self._call(method, params)
+            return result
 
     def get_timetable(self, element_id, element_type, start, end):
         if not self.session_id:
@@ -235,13 +236,12 @@ class WebUntisClient:
         except AuthenticationError:
             raise
         except WebUntisError as options_error:
-            try:
-                result = self._authorized_call(
-                    "getTimetable",
-                    {"id": element_id, "type": element_type, "startDate": start_int, "endDate": end_int},
-                )
-            except WebUntisError:
-                raise options_error
+            if not OPTIONS_ERROR_RE.search(str(options_error)):
+                raise
+            result = self._authorized_call(
+                "getTimetable",
+                {"id": element_id, "type": element_type, "startDate": start_int, "endDate": end_int},
+            )
         if not result:
             return []
         if isinstance(result, dict):

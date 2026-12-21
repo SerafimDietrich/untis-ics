@@ -158,19 +158,41 @@ class ClientTest(unittest.TestCase):
             [
                 (200, {"jsonrpc": "2.0", "result": {"sessionId": "s1"}}),
                 (200, {"jsonrpc": "2.0", "error": {"message": "unknown options"}}),
-                (200, {"jsonrpc": "2.0", "result": {"sessionId": "s2"}}),
-                (200, {"jsonrpc": "2.0", "error": {"message": "unknown options"}}),
-                (200, {"jsonrpc": "2.0", "error": {"message": "bad request"}}),
-                (200, {"jsonrpc": "2.0", "result": {"sessionId": "s3"}}),
                 (200, {"jsonrpc": "2.0", "result": [RAW_LESSON]}),
             ]
         )
         lessons = client.get_timetable(123, 5, date(2024, 1, 15), date(2024, 1, 20))
         self.assertEqual(len(lessons), 1)
+        self.assertEqual(len(transport.calls), 3)
         simple_call = transport.calls[-1]
         params = simple_call["payload"]["params"]
         self.assertEqual(params["id"], 123)
         self.assertEqual(params["type"], 5)
+
+    def test_element_error_does_not_reauthenticate_or_fallback(self):
+        client, transport = self.make_client(
+            [
+                (200, {"jsonrpc": "2.0", "result": {"sessionId": "s1"}}),
+                (200, {"jsonrpc": "2.0", "error": {"message": "no such element elementId:12345, elementType:5"}}),
+            ]
+        )
+        with self.assertRaises(WebUntisError):
+            client.get_timetable(12345, 5, date(2024, 1, 15), date(2024, 1, 20))
+        self.assertEqual(len(transport.calls), 2)
+
+    def test_http_401_triggers_reauthentication(self):
+        client, transport = self.make_client(
+            [
+                (200, {"jsonrpc": "2.0", "result": {"sessionId": "s1"}}),
+                (401, {"error": {"message": "unauthorized"}}),
+                (200, {"jsonrpc": "2.0", "result": {"sessionId": "s2"}}),
+                (200, {"jsonrpc": "2.0", "result": [RAW_LESSON]}),
+            ]
+        )
+        lessons = client.get_timetable(123, 5, date(2024, 1, 15), date(2024, 1, 20))
+        self.assertEqual(len(lessons), 1)
+        self.assertEqual(len(transport.calls), 4)
+        self.assertIn("JSESSIONID=s2", transport.calls[3]["headers"]["Cookie"])
 
 
 if __name__ == "__main__":
