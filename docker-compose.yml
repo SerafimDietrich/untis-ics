@@ -3,13 +3,18 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      # HTTP_PORT controls both the container listen port and the published
+      # port. Set it in the shell or in a .env file next to this file, e.g.:
+      #   HTTP_PORT=9090 docker compose up -d
+      - "${HTTP_PORT:-8080}:${HTTP_PORT:-8080}"
     volumes:
       # Config is mounted read-only; copy config.example.yaml to config.yaml first.
       - ./config.yaml:/config/config.yaml:ro
     environment:
-      # Environment variables override the config file, e.g. secrets:
-      WU_PASSWORD: ${WU_PASSWORD:-change-me}
-      # WU_TOTP_SECRET: ${WU_TOTP_SECRET:-}
-      # HTTP_BEARER_TOKEN: ${HTTP_BEARER_TOKEN:-}
-      # LOG_LEVEL: INFO
+      HTTP_PORT: ${HTTP_PORT:-8080}
+      # Empty values are ignored by the app, so file-based config keeps working.
+      # Set these in the shell or a .env file to override the config file:
+      WU_PASSWORD: ${WU_PASSWORD:-}
+      WU_TOTP_SECRET: ${WU_TOTP_SECRET:-}
+      HTTP_BEARER_TOKEN: ${HTTP_BEARER_TOKEN:-}
+      # LOG_LEVEL: ${LOG_LEVEL:-}

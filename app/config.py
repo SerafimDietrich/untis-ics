@@ -195,7 +195,7 @@ def load_config(path=None, env=None):
         _deep_merge(cfg, data)
 
     for name, value in env.items():
-        if name in ENV_MAP:
+        if name in ENV_MAP and str(value) != "":
             path_keys = ENV_MAP[name]
             reference = _get_path(DEFAULTS, path_keys)
             _set_path(cfg, path_keys, _coerce(value, reference))

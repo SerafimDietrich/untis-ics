@@ -33,6 +33,15 @@ curl http://localhost:8080/calendar.ics
 The feed is then available at `http://<host>:8080/calendar.ics`. Put it behind HTTPS for real use
 (e.g. the reverse proxy on your Proxmox host), because the feed URL is a capability URL.
 
+To change the port, set `HTTP_PORT` — in the shell or in a `.env` file next to
+`docker-compose.yml` (see `.env.example`). Compose publishes that port and passes it to the app,
+so listener and mapping always match:
+
+```bash
+HTTP_PORT=9090 docker compose up -d
+# feed: http://<host>:9090/calendar.ics
+```
+
 ### Configuration
 
 Everything lives in one YAML (or JSON) file; the path defaults to `./config.yaml` and can be set
@@ -65,6 +74,10 @@ override file values:
 
 The default date range is the current week plus the next four weeks (`days_back: 0`,
 `days_forward: 28`, `align_to_week: true` expands to Monday–Sunday boundaries).
+
+Empty environment variable values are treated as unset, so optional overrides passed by
+`docker-compose.yml` never mask values from your config file. When running via Compose, use
+`HTTP_PORT` to change the port (it controls both the container listener and the published port).
 
 ## WebUntis credentials and the student element ID
 

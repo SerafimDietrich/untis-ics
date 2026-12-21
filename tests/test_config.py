@@ -35,6 +35,21 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(cfg["timetable"]["subject_include"], {"ma", "ph"})
         self.assertEqual(cfg["ics"]["timezone"], "UTC")
 
+    def test_empty_env_values_are_ignored(self):
+        cfg = make_cfg({"CACHE_MAX_AGE": "", "MERGE_ENABLED": ""})
+        self.assertEqual(cfg["cache"]["max_age"], 3600)
+        self.assertIs(cfg["merging"]["enabled"], True)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.yaml"
+            path.write_text(
+                "webuntis:\n  school: s\n  server: https://s.webuntis.com\n"
+                "  username: u\n  password: file-pass\n"
+                "timetable:\n  element_id: 5\n",
+                encoding="utf-8",
+            )
+            cfg = load_config(path=str(path), env={"WU_PASSWORD": ""})
+        self.assertEqual(cfg["webuntis"]["password"], "file-pass")
+
     def test_invalid_boolean_rejected(self):
         with self.assertRaises(ConfigError):
             make_cfg({"MERGE_ENABLED": "maybe"})
