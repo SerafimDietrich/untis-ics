@@ -1,0 +1,73 @@
+# webuntis-ics configuration
+# Copy to config.yaml and adjust. Every key can also be set via environment
+# variables (see README); env vars override this file. The config file path
+# itself is set with WEBUNTIS_ICS_CONFIG (default: ./config.yaml).
+
+webuntis:
+  school: myschool               # school name, the ?school= parameter
+  server: https://myschool.webuntis.com
+  username: timetable-user
+  password: change-me
+  totp_secret: ""                # optional base32 TOTP secret for 2FA
+  user_agent: webuntis-ics/1.0
+  timeout: 30                    # upstream HTTP timeout in seconds
+
+timetable:
+  element_type: STUDENT          # STUDENT (5), KLASSE (1), TEACHER (2), ROOM (4), SUBJECT (3)
+  element_id: 12345              # WebUntis internal ID of the student
+  days_back: 0                   # days before today to include
+  days_forward: 28               # days after today to include
+  align_to_week: true            # expand range to Mon..Sun week boundaries
+  subject_include: []            # optional list of subject short/long names to keep
+  subject_exclude: []            # optional list of subject short/long names to drop
+
+ics:
+  timezone: Europe/Berlin        # IANA timezone for all datetimes
+  calname: My WebUntis Timetable # X-WR-CALNAME
+
+templates:
+  title: "{subject} {exam_short} {cancelled}"
+  description: |
+    Subject: {subject_long}
+    Teacher: {teacher}
+    Room: {room}
+    Class: {class}
+    {exam}
+  default_subject: No subject    # used when a lesson has no subject
+  default_room: ""               # used as LOCATION when a lesson has no room
+  placeholder_default: ""        # replacement for unknown/empty placeholders
+  cancelled_marker: Cancelled    # text for {cancelled}
+  exam_marker: Exam              # fallback text for {exam}
+  exam_short_marker: Exam        # text for {exam_short}
+
+cancelled:
+  keep: keep                     # keep | skip (remove cancelled events entirely)
+  mark: true                     # fill the {cancelled} placeholder
+  title_prefix: ""               # e.g. "[CANCELLED] " prepended to the title
+  ics_status: true               # set STATUS:CANCELLED in the VEVENT
+
+exams:
+  mode: keep                     # keep | skip
+  mark: true                     # fill the {exam} / {exam_short} placeholders
+
+merging:
+  enabled: true                  # merge adjacent lessons into one VEVENT
+  strict_room: true              # differing rooms block a merge
+  strict_teacher: true           # differing teachers block a merge
+  strict_class: true             # differing classes block a merge
+  allow_metadata_loss: false     # allow merging even when exam names/info/etc. differ
+  irregular_as_normal: true      # treat code=irregular like a normal lesson
+
+cache:
+  max_age: 3600                  # seconds; stale cache is served if upstream fails
+
+http:
+  host: 0.0.0.0
+  port: 8080
+  path: /calendar.ics
+  health_path: /health
+  bearer_token: ""               # optional: require "Authorization: Bearer <token>"
+  basic_auth: ""                 # optional: "user:pass" HTTP basic auth
+
+logging:
+  level: INFO                    # DEBUG | INFO | WARNING | ERROR
