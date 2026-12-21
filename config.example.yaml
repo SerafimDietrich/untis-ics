@@ -1,21 +1,26 @@
-# webuntis-ics configuration
-# Copy to config.yaml and adjust. Every key can also be set via environment
-# variables (see README); env vars override this file. The config file path
-# itself is set with WEBUNTIS_ICS_CONFIG (default: ./config.yaml).
+# webuntis-ics configuration (Docker Compose setup)
+#
+# This file holds NON-SECRET settings only. Secrets and the port belong in .env
+# (copy .env.example to .env next to docker-compose.yml):
+#   WU_PASSWORD=...        WebUntis password
+#   WU_TOTP_SECRET=...     optional base32 TOTP secret for 2FA
+#   HTTP_BEARER_TOKEN=...  optional feed token
+#   HTTP_PORT=8080         container listen port + published port
+#
+# The values below (school, username, element_id 12345) are placeholders —
+# replace them with your own data.
 
 webuntis:
   school: myschool               # school name, the ?school= parameter
   server: https://myschool.webuntis.com
-  username: timetable-user
-  password: change-me
-  totp_secret: ""                # optional base32 TOTP secret for 2FA
+  username: timetable-user       # password: WU_PASSWORD in .env
   user_agent: webuntis-ics/1.0
   timeout: 30                    # upstream HTTP timeout in seconds
   retries: 3                     # attempts on transient connection errors (each retry re-resolves DNS)
 
 timetable:
   element_type: STUDENT          # STUDENT (5), KLASSE (1), TEACHER (2), ROOM (4), SUBJECT (3)
-  element_id: 12345              # WebUntis internal ID of the student
+  element_id: 12345              # WebUntis internal ID of the student (placeholder!)
   days_back: 0                   # days before today to include
   days_forward: 28               # days after today to include
   align_to_week: true            # expand range to Mon..Sun week boundaries
@@ -64,13 +69,8 @@ cache:
 
 http:
   host: 0.0.0.0
-  # When using docker compose, set HTTP_PORT in .env instead of editing this:
-  # compose publishes the same port that HTTP_PORT sets here.
-  port: 8080
   path: /calendar.ics
-  health_path: /health
-  bearer_token: ""               # optional: require "Authorization: Bearer <token>"
-  basic_auth: ""                 # optional: "user:pass" HTTP basic auth
+  health_path: /health           # listen/published port: HTTP_PORT in .env
 
 logging:
   level: INFO                    # DEBUG | INFO | WARNING | ERROR

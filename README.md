@@ -25,7 +25,10 @@ apps that cannot send auth headers, see below).
 ## Quick start (Docker)
 
 ```bash
-cp config.example.yaml config.yaml   # then edit credentials + element id
+cp config.example.yaml config.yaml   # non-secret settings
+cp .env.example .env                 # secrets + port
+# config.yaml: school, server, username, element_id (12345 is a placeholder!)
+# .env: WU_PASSWORD (and HTTP_PORT if you want a different port)
 docker compose up --build -d
 curl http://localhost:8080/calendar.ics
 ```
@@ -44,42 +47,70 @@ HTTP_PORT=9090 docker compose up -d
 
 ### Configuration
 
-Everything lives in one YAML (or JSON) file; the path defaults to `./config.yaml` and can be set
-with `WEBUNTIS_ICS_CONFIG` (the Docker image uses `/config/config.yaml`). Environment variables
-override file values:
+Configuration is split into two files so secrets are never duplicated:
 
-| Area | Config key | Env var |
+- **`config.yaml`** — non-secret settings (copy `config.example.yaml`). The path defaults to
+  `./config.yaml` and can be overridden with `WEBUNTIS_ICS_CONFIG` (the Docker image uses
+  `/config/config.yaml`; JSON works too).
+- **`.env`** — secrets and the port (copy `.env.example`). Docker Compose reads it automatically;
+  `docker-compose.yml` passes the listed variables to the container.
+
+**Where does the password go?** In `.env` as `WU_PASSWORD=...` — never in `config.yaml`. The same
+applies to `WU_TOTP_SECRET` and `HTTP_BEARER_TOKEN`. `HTTP_PORT` in `.env` sets both the container
+listener and the published port.
+
+Every environment variable overrides the matching `config.yaml` key; empty values count as unset.
+
+### `config.yaml` keys
+
+| Area | Keys | Default |
 | --- | --- | --- |
-| WebUntis | `webuntis.school` | `WU_SCHOOL` |
-| | `webuntis.server` | `WU_SERVER` |
-| | `webuntis.username` | `WU_USERNAME` |
-| | `webuntis.password` | `WU_PASSWORD` |
-| | `webuntis.totp_secret` | `WU_TOTP_SECRET` |
-| | `webuntis.user_agent`, `webuntis.timeout`, `webuntis.retries` | `WU_USER_AGENT`, `WU_TIMEOUT`, `WU_RETRIES` |
-| Timetable | `timetable.element_type`, `timetable.element_id` | `WU_ELEMENT_TYPE`, `WU_ELEMENT_ID` |
-| | `timetable.days_back`, `timetable.days_forward`, `timetable.align_to_week` | `WU_DAYS_BACK`, `WU_DAYS_FORWARD` (align via file) |
-| | `timetable.subject_include`, `timetable.subject_exclude` | `WU_SUBJECT_INCLUDE`, `WU_SUBJECT_EXCLUDE` (comma-separated) |
-| ICS | `ics.timezone`, `ics.calname` | `ICS_TIMEZONE`, `ICS_CALNAME` |
-| Templates | `templates.title`, `templates.description` | `TEMPLATE_TITLE`, `TEMPLATE_DESCRIPTION` |
-| | `templates.default_subject`, `templates.default_room`, `templates.placeholder_default` | `DEFAULT_SUBJECT`, `DEFAULT_ROOM`, `PLACEHOLDER_DEFAULT` |
-| | `templates.cancelled_marker`, `templates.exam_marker`, `templates.exam_short_marker` | `CANCELLED_MARKER`, `EXAM_MARKER`, `EXAM_SHORT_MARKER` |
-| Cancelled | `cancelled.keep`, `cancelled.mark`, `cancelled.title_prefix`, `cancelled.ics_status` | `CANCELLED_KEEP`, `CANCELLED_MARK`, `CANCELLED_TITLE_PREFIX`, `CANCELLED_ICS_STATUS` |
-| Exams | `exams.mode`, `exams.mark` | `EXAMS_MODE`, `EXAMS_MARK` |
-| Merging | `merging.enabled`, `merging.strict_room/strict_teacher/strict_class` | `MERGE_ENABLED`, `MERGE_STRICT_ROOM`, `MERGE_STRICT_TEACHER`, `MERGE_STRICT_CLASS` |
-| | `merging.allow_metadata_loss`, `merging.irregular_as_normal` | `MERGE_ALLOW_METADATA_LOSS`, `MERGE_IRREGULAR_AS_NORMAL` |
-| Cache | `cache.max_age` | `CACHE_MAX_AGE` |
-| HTTP | `http.host`, `http.port`, `http.path` | `HTTP_HOST`, `HTTP_PORT`, `HTTP_PATH` |
-| | `http.bearer_token`, `http.basic_auth` | `HTTP_BEARER_TOKEN`, `HTTP_BASIC_AUTH` |
-| Logging | `logging.level` | `LOG_LEVEL` |
+| `webuntis` | `school`, `server`, `username` | placeholders — fill in your own |
+| | `user_agent`, `timeout`, `retries` | `webuntis-ics/1.0`, `30`, `3` |
+| `timetable` | `element_type`, `element_id` | `STUDENT`, `0` (required) |
+| | `days_back`, `days_forward`, `align_to_week` | `0`, `28`, `true` |
+| | `subject_include`, `subject_exclude` | `[]` |
+| `ics` | `timezone`, `calname` | `Europe/Berlin`, `WebUntis Timetable` |
+| `templates` | `title`, `description` | see `config.example.yaml` |
+| | `default_subject`, `default_room`, `placeholder_default` | `No subject`, `""`, `""` |
+| | `cancelled_marker`, `exam_marker`, `exam_short_marker` | `Cancelled`, `Exam`, `Exam` |
+| `cancelled` | `keep`, `mark`, `title_prefix`, `ics_status` | `keep`, `true`, `""`, `true` |
+| `exams` | `mode`, `mark` | `keep`, `true` |
+| `merging` | `enabled`, `strict_room`, `strict_teacher`, `strict_class` | all `true` |
+| | `allow_metadata_loss`, `irregular_as_normal` | `false`, `true` |
+| `cache` | `max_age` | `3600` |
+| `http` | `host`, `path`, `health_path` | `0.0.0.0`, `/calendar.ics`, `/health` |
+| `logging` | `level` | `INFO` |
+
+### Environment variables (`.env`)
+
+All of these can also be set in the shell instead:
+
+| Variable | Purpose |
+| --- | --- |
+| `WU_PASSWORD` | WebUntis password (secret) |
+| `WU_TOTP_SECRET` | optional base32 TOTP secret for 2FA (secret) |
+| `HTTP_PORT` | container listen port + published port |
+| `HTTP_BEARER_TOKEN`, `HTTP_BASIC_AUTH` | optional feed authentication (secret) |
+| `WU_SCHOOL`, `WU_SERVER`, `WU_USERNAME` | override `webuntis.*` |
+| `WU_USER_AGENT`, `WU_TIMEOUT`, `WU_RETRIES` | upstream client behavior |
+| `WU_ELEMENT_TYPE`, `WU_ELEMENT_ID`, `WU_DAYS_BACK`, `WU_DAYS_FORWARD` | timetable selection |
+| `WU_SUBJECT_INCLUDE`, `WU_SUBJECT_EXCLUDE` | subject filters (comma-separated) |
+| `ICS_TIMEZONE`, `ICS_CALNAME` | calendar name/timezone |
+| `TEMPLATE_TITLE`, `TEMPLATE_DESCRIPTION`, `DEFAULT_SUBJECT`, `DEFAULT_ROOM`, `PLACEHOLDER_DEFAULT` | templates |
+| `CANCELLED_MARKER`, `EXAM_MARKER`, `EXAM_SHORT_MARKER` | marker texts |
+| `CANCELLED_KEEP`, `CANCELLED_MARK`, `CANCELLED_TITLE_PREFIX`, `CANCELLED_ICS_STATUS` | cancellation |
+| `EXAMS_MODE`, `EXAMS_MARK` | exams |
+| `MERGE_ENABLED`, `MERGE_STRICT_ROOM`, `MERGE_STRICT_TEACHER`, `MERGE_STRICT_CLASS`, `MERGE_ALLOW_METADATA_LOSS`, `MERGE_IRREGULAR_AS_NORMAL` | merging |
+| `CACHE_MAX_AGE` | cache |
+| `HTTP_HOST`, `HTTP_PATH` | HTTP bind/path |
+| `LOG_LEVEL` | logging |
 
 The default date range is the current week plus the next four weeks (`days_back: 0`,
 `days_forward: 28`, `align_to_week: true` expands to Monday–Sunday boundaries).
 
-Empty environment variable values are treated as unset, so optional overrides passed by
-`docker-compose.yml` never mask values from your config file. When running via Compose, set
-`HTTP_PORT` in `.env` (not just `http.port` in the file) — it controls both the container listener
-and the published port, so the two always match. Transient upstream connection errors (e.g. a reset
-while DNS round-robins between server IPs) are retried `webuntis.retries` times with backoff.
+Transient upstream connection errors (e.g. a reset while DNS round-robins between server IPs) are
+retried `webuntis.retries` times with backoff.
 
 ## WebUntis credentials and the student element ID
 
@@ -104,6 +135,8 @@ curl -s 'https://SCHOOL.webuntis.com/WebUntis/jsonrpc.do?school=SCHOOL' \
 ```
 
 The `id` of the matching student entry is the `timetable.element_id` (`element_type: STUDENT`).
+The `12345` in `config.example.yaml` is only a placeholder — with an unknown ID the API answers
+`no such element`.
 
 ## Two-factor (TOTP)
 
@@ -190,7 +223,8 @@ over HTTPS.
 
 ```bash
 pip install -r requirements.txt
-python -m unittest discover -s tests -v   # 77 unit tests, no network needed
-cp config.example.yaml config.yaml        # fill in your data
+python -m unittest discover -s tests -v   # unit tests, no network needed
+cp config.example.yaml config.yaml        # fill in the non-secret settings
+export WU_PASSWORD=...                    # secrets via environment outside Compose
 python -m app                             # serves on http.host:http.port
 ```
