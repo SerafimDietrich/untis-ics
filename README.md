@@ -55,7 +55,7 @@ override file values:
 | | `webuntis.username` | `WU_USERNAME` |
 | | `webuntis.password` | `WU_PASSWORD` |
 | | `webuntis.totp_secret` | `WU_TOTP_SECRET` |
-| | `webuntis.user_agent`, `webuntis.timeout` | `WU_USER_AGENT`, `WU_TIMEOUT` |
+| | `webuntis.user_agent`, `webuntis.timeout`, `webuntis.retries` | `WU_USER_AGENT`, `WU_TIMEOUT`, `WU_RETRIES` |
 | Timetable | `timetable.element_type`, `timetable.element_id` | `WU_ELEMENT_TYPE`, `WU_ELEMENT_ID` |
 | | `timetable.days_back`, `timetable.days_forward`, `timetable.align_to_week` | `WU_DAYS_BACK`, `WU_DAYS_FORWARD` (align via file) |
 | | `timetable.subject_include`, `timetable.subject_exclude` | `WU_SUBJECT_INCLUDE`, `WU_SUBJECT_EXCLUDE` (comma-separated) |
@@ -76,8 +76,10 @@ The default date range is the current week plus the next four weeks (`days_back:
 `days_forward: 28`, `align_to_week: true` expands to Monday–Sunday boundaries).
 
 Empty environment variable values are treated as unset, so optional overrides passed by
-`docker-compose.yml` never mask values from your config file. When running via Compose, use
-`HTTP_PORT` to change the port (it controls both the container listener and the published port).
+`docker-compose.yml` never mask values from your config file. When running via Compose, set
+`HTTP_PORT` in `.env` (not just `http.port` in the file) — it controls both the container listener
+and the published port, so the two always match. Transient upstream connection errors (e.g. a reset
+while DNS round-robins between server IPs) are retried `webuntis.retries` times with backoff.
 
 ## WebUntis credentials and the student element ID
 
