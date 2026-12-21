@@ -1,0 +1,15 @@
+services:
+  webuntis-ics:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      # Config is mounted read-only; copy config.example.yaml to config.yaml first.
+      - ./config.yaml:/config/config.yaml:ro
+    environment:
+      # Environment variables override the config file, e.g. secrets:
+      WU_PASSWORD: ${WU_PASSWORD:-change-me}
+      # WU_TOTP_SECRET: ${WU_TOTP_SECRET:-}
+      # HTTP_BEARER_TOKEN: ${HTTP_BEARER_TOKEN:-}
+      # LOG_LEVEL: INFO
