@@ -1,6 +1,8 @@
 import base64
+import http.client
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 from datetime import date
@@ -111,8 +113,6 @@ class WebUntisClient:
                 return response.status, dict(response.headers.items()), response.read()
         except urllib.error.HTTPError as error:
             return error.code, dict(error.headers.items()), error.read()
-        except urllib.error.URLError as error:
-            raise WebUntisError(f"cannot reach WebUntis at {self.server}: {error.reason}")
 
     @staticmethod
     def _header(headers, name):
@@ -137,9 +137,23 @@ class WebUntisClient:
         if authenticated and self.session_id:
             school_cookie = "_" + base64.b64encode(self.school.encode("utf-8")).decode("ascii")
             headers["Cookie"] = f"JSESSIONID={self.session_id}; schoolname={school_cookie}"
-        status, response_headers, raw = self._request_fn(
-            self.rpc_url, json.dumps(payload).encode("utf-8"), headers
-        )
+        body = json.dumps(payload).encode("utf-8")
+        attempts = max(1, int(self.cfg.get("retries", 3)))
+        for attempt in range(1, attempts + 1):
+            try:
+                status, response_headers, raw = self._request_fn(self.rpc_url, body, headers)
+                break
+            except (urllib.error.URLError, ConnectionError, TimeoutError, http.client.HTTPException) as error:
+                if attempt >= attempts:
+                    raise WebUntisError(f"cannot reach WebUntis at {self.server}: {error}")
+                self.log.warning(
+                    "webuntis_request_retry",
+                    method=method,
+                    attempt=attempt,
+                    max_attempts=attempts,
+                    error=str(error),
+                )
+                time.sleep(0.5 * attempt)
         try:
             data = json.loads(raw.decode("utf-8", "replace"))
         except (ValueError, UnicodeDecodeError):

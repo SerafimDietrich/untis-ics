@@ -3,7 +3,7 @@ import unittest
 from datetime import date
 
 from app.logutil import JsonLogger
-from app.webuntis import WebUntisClient, parse_hmm, parse_lesson, parse_untis_date
+from app.webuntis import WebUntisClient, WebUntisError, parse_hmm, parse_lesson, parse_untis_date
 
 from helpers import make_cfg
 
@@ -31,7 +31,10 @@ class FakeTransport:
 
     def __call__(self, url, body, headers):
         self.calls.append({"url": url, "payload": json.loads(body), "headers": headers})
-        status, response = self.script.pop(0)
+        entry = self.script.pop(0)
+        if isinstance(entry, Exception):
+            raise entry
+        status, response = entry
         return status, {}, json.dumps(response).encode("utf-8")
 
 
@@ -122,6 +125,33 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(len(lessons), 1)
         self.assertEqual(len(transport.calls), 4)
         self.assertIn("JSESSIONID=s2", transport.calls[3]["headers"]["Cookie"])
+
+    def test_retries_transient_connection_reset(self):
+        from unittest import mock
+
+        client, transport = self.make_client(
+            [
+                ConnectionResetError(104, "Connection reset by peer"),
+                (200, {"jsonrpc": "2.0", "result": {"sessionId": "s1"}}),
+                (200, {"jsonrpc": "2.0", "result": [RAW_LESSON]}),
+            ]
+        )
+        with mock.patch("app.webuntis.time.sleep"):
+            lessons = client.get_timetable(123, 5, date(2024, 1, 15), date(2024, 1, 20))
+        self.assertEqual(len(lessons), 1)
+        self.assertEqual(len(transport.calls), 3)
+
+    def test_gives_up_after_configured_attempts(self):
+        from unittest import mock
+
+        client, transport = self.make_client(
+            [ConnectionResetError(104, "Connection reset by peer")] * 3,
+            {"WU_RETRIES": "3"},
+        )
+        with mock.patch("app.webuntis.time.sleep"):
+            with self.assertRaises(WebUntisError):
+                client.get_timetable(123, 5, date(2024, 1, 15), date(2024, 1, 20))
+        self.assertEqual(len(transport.calls), 3)
 
     def test_fallback_to_simple_params(self):
         client, transport = self.make_client(

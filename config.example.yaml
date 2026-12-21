@@ -11,6 +11,7 @@ webuntis:
   totp_secret: ""                # optional base32 TOTP secret for 2FA
   user_agent: webuntis-ics/1.0
   timeout: 30                    # upstream HTTP timeout in seconds
+  retries: 3                     # attempts on transient connection errors (each retry re-resolves DNS)
 
 timetable:
   element_type: STUDENT          # STUDENT (5), KLASSE (1), TEACHER (2), ROOM (4), SUBJECT (3)
@@ -63,6 +64,8 @@ cache:
 
 http:
   host: 0.0.0.0
+  # When using docker compose, set HTTP_PORT in .env instead of editing this:
+  # compose publishes the same port that HTTP_PORT sets here.
   port: 8080
   path: /calendar.ics
   health_path: /health

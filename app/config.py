@@ -23,6 +23,7 @@ DEFAULTS = {
         "totp_secret": "",
         "user_agent": "webuntis-ics/1.0",
         "timeout": 30,
+        "retries": 3,
     },
     "timetable": {
         "element_type": "STUDENT",
@@ -98,6 +99,7 @@ ENV_MAP = {
     "WU_TOTP_SECRET": ("webuntis", "totp_secret"),
     "WU_USER_AGENT": ("webuntis", "user_agent"),
     "WU_TIMEOUT": ("webuntis", "timeout"),
+    "WU_RETRIES": ("webuntis", "retries"),
     "WU_ELEMENT_TYPE": ("timetable", "element_type"),
     "WU_ELEMENT_ID": ("timetable", "element_id"),
     "WU_DAYS_BACK": ("timetable", "days_back"),
