@@ -194,7 +194,8 @@ never skipped because of missing data.
   `cancelled.mark` controls the `{cancelled}` placeholder; `cancelled.title_prefix` (e.g.
   `"[CANCELLED] "`) prepends the title; `cancelled.ics_status` (default true) writes
   `STATUS:CANCELLED`.
-- **Exams**: detected from the lesson's `exam` data, `lstype: ex` or lesson text (`lstext`).
+- **Exams**: detected from the lesson's `exam` data or `lstype: ex` — a plain lesson text
+  (`lstext`) alone does not mark a lesson as an exam.
   `exams.mode: keep|skip` controls existence, `exams.mark` controls the `{exam}`/`{exam_short}`
   placeholders.
 
