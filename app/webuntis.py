@@ -71,7 +71,7 @@ def parse_lesson(raw):
         exam_name = exam_raw.get("name") or exam_raw.get("designation") or exam_raw.get("examType") or ""
     elif isinstance(exam_raw, str):
         exam_name = exam_raw
-    is_exam = bool(exam_raw) or lstype == "ex" or bool(lstext)
+    is_exam = bool(exam_raw) or lstype == "ex"
     if is_exam and not exam_name:
         exam_name = lstext
 
@@ -230,6 +230,10 @@ class WebUntisClient:
             "showSubstText": True,
             "showLsNumber": True,
             "showBooking": True,
+            "klasseFields": ["id", "name", "longname"],
+            "roomFields": ["id", "name", "longname"],
+            "subjectFields": ["id", "name", "longname"],
+            "teacherFields": ["id", "name", "longname"],
         }
         try:
             result = self._authorized_call("getTimetable", {"options": options})

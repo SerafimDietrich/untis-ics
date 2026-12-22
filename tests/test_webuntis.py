@@ -59,8 +59,8 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(lesson.rooms, ["R101"])
         self.assertEqual(lesson.classes, ["1A"])
         self.assertTrue(lesson.cancelled)
-        self.assertTrue(lesson.exam)
-        self.assertEqual(lesson.exam_name, "Klausur")
+        self.assertFalse(lesson.exam)
+        self.assertEqual(lesson.exam_name, "")
         self.assertEqual(lesson.info, "Teacher absent")
 
     def test_exam_lstype(self):
@@ -68,6 +68,21 @@ class ParseTest(unittest.TestCase):
         lesson = parse_lesson(raw)
         self.assertTrue(lesson.exam)
         self.assertEqual(lesson.exam_name, "")
+
+    def test_lstext_alone_is_not_exam(self):
+        lesson = parse_lesson(dict(RAW_LESSON, code="", lstext="MEDT-Basis-3D"))
+        self.assertFalse(lesson.exam)
+        self.assertEqual(lesson.exam_name, "")
+
+    def test_exam_field_dict(self):
+        lesson = parse_lesson(dict(RAW_LESSON, exam={"name": "Klausur"}, lstext=""))
+        self.assertTrue(lesson.exam)
+        self.assertEqual(lesson.exam_name, "Klausur")
+
+    def test_exam_lstype_uses_lstext_as_name(self):
+        lesson = parse_lesson(dict(RAW_LESSON, lstype="ex", lstext="Klausur"))
+        self.assertTrue(lesson.exam)
+        self.assertEqual(lesson.exam_name, "Klausur")
 
     def test_plain_string_fallbacks(self):
         raw = {"id": 1, "date": "20240115", "startTime": 800, "endTime": 850, "subject": "PH"}
@@ -104,6 +119,10 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(options["startDate"], 20240115)
         self.assertEqual(options["endDate"], 20240215)
         self.assertTrue(options["showLsText"])
+        self.assertEqual(options["subjectFields"], ["id", "name", "longname"])
+        self.assertEqual(options["teacherFields"], ["id", "name", "longname"])
+        self.assertEqual(options["roomFields"], ["id", "name", "longname"])
+        self.assertEqual(options["klasseFields"], ["id", "name", "longname"])
 
     def test_authenticate_without_totp_has_no_otp_field(self):
         client, transport = self.make_client(
