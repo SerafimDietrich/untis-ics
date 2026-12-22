@@ -24,6 +24,7 @@ class Lesson:
     info: str = ""
     subst_text: str = ""
     parts: int = 1
+    last_duration: int = 0
 
     @property
     def cancelled(self):

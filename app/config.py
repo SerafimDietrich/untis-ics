@@ -65,6 +65,7 @@ DEFAULTS = {
         "strict_class": True,
         "allow_metadata_loss": False,
         "irregular_as_normal": True,
+        "max_break_minutes": None,
     },
     "cache": {
         "max_age": 3600,
@@ -128,6 +129,7 @@ ENV_MAP = {
     "MERGE_STRICT_CLASS": ("merging", "strict_class"),
     "MERGE_ALLOW_METADATA_LOSS": ("merging", "allow_metadata_loss"),
     "MERGE_IRREGULAR_AS_NORMAL": ("merging", "irregular_as_normal"),
+    "MERGE_MAX_BREAK_MINUTES": ("merging", "max_break_minutes"),
     "CACHE_MAX_AGE": ("cache", "max_age"),
     "HTTP_HOST": ("http", "host"),
     "HTTP_PORT": ("http", "port"),
@@ -225,6 +227,9 @@ def _normalize(cfg):
 
     for key in ("subject_include", "subject_exclude"):
         cfg["timetable"][key] = {str(item).lower() for item in cfg["timetable"][key]}
+
+    max_break = cfg["merging"].get("max_break_minutes")
+    cfg["merging"]["max_break_minutes"] = None if max_break in (None, "") else int(max_break)
 
     try:
         ZoneInfo(cfg["ics"]["timezone"])

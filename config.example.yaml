@@ -63,6 +63,8 @@ merging:
   strict_class: true             # differing classes block a merge
   allow_metadata_loss: false     # allow merging even when exam names/info/etc. differ
   irregular_as_normal: true      # treat code=irregular like a normal lesson
+  max_break_minutes: null        # optional fixed max gap (minutes) that still merges;
+                                 # null = gap merges when shorter than both lessons
 
 cache:
   max_age: 3600                  # seconds; stale cache is served if upstream fails

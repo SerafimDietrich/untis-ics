@@ -50,6 +50,11 @@ class ConfigTest(unittest.TestCase):
             cfg = load_config(path=str(path), env={"WU_PASSWORD": ""})
         self.assertEqual(cfg["webuntis"]["password"], "file-pass")
 
+    def test_max_break_minutes_config(self):
+        self.assertIsNone(make_cfg()["merging"]["max_break_minutes"])
+        self.assertEqual(make_cfg({"MERGE_MAX_BREAK_MINUTES": "25"})["merging"]["max_break_minutes"], 25)
+        self.assertEqual(make_cfg({"MERGE_MAX_BREAK_MINUTES": "0"})["merging"]["max_break_minutes"], 0)
+
     def test_invalid_boolean_rejected(self):
         with self.assertRaises(ConfigError):
             make_cfg({"MERGE_ENABLED": "maybe"})

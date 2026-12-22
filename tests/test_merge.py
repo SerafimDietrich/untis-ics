@@ -26,12 +26,58 @@ class MergeTest(unittest.TestCase):
         self.assertEqual((merged[0].start_min, merged[0].end_min), (480, 580))
         self.assertEqual(merged[0].id, 1)
 
-    def test_gap_blocks_merge(self):
+    def test_long_break_blocks_merge(self):
         lessons = [
             make_lesson(1, DAY, 480, 530),
-            make_lesson(2, DAY, 535, 580),
+            make_lesson(2, DAY, 600, 650),
         ]
         self.assertEqual(len(merge_lessons(lessons, merging_cfg())), 2)
+
+    def test_short_break_is_ignored_when_merging(self):
+        lessons = [
+            make_lesson(1, DAY, 480, 530),
+            make_lesson(2, DAY, 545, 595),
+        ]
+        merged = merge_lessons(lessons, merging_cfg())
+        self.assertEqual(len(merged), 1)
+        self.assertEqual((merged[0].start_min, merged[0].end_min), (480, 595))
+
+    def test_break_as_long_as_lesson_blocks_merge(self):
+        lessons = [
+            make_lesson(1, DAY, 480, 530),
+            make_lesson(2, DAY, 580, 630),
+        ]
+        self.assertEqual(len(merge_lessons(lessons, merging_cfg())), 2)
+
+    def test_fixed_max_break_minutes(self):
+        lessons = [
+            make_lesson(1, DAY, 480, 530),
+            make_lesson(2, DAY, 560, 610),
+        ]
+        self.assertEqual(len(merge_lessons(lessons, merging_cfg(max_break_minutes=20))), 2)
+        merged = merge_lessons(lessons, merging_cfg(max_break_minutes=30))
+        self.assertEqual(len(merged), 1)
+
+    def test_overlapping_lessons_of_other_subject_do_not_block_merge(self):
+        lessons = [
+            make_lesson(1, DAY, 480, 530, subject="PAF"),
+            make_lesson(2, DAY, 530, 580, subject="GDF"),
+            make_lesson(3, DAY, 535, 585, subject="PAF"),
+        ]
+        merged = merge_lessons(lessons, merging_cfg())
+        self.assertEqual(len(merged), 2)
+        paf = [item for item in merged if item.subject == "PAF"]
+        self.assertEqual(len(paf), 1)
+        self.assertEqual((paf[0].start_min, paf[0].end_min), (480, 585))
+
+    def test_overlapping_identical_lessons_merge(self):
+        lessons = [
+            make_lesson(1, DAY, 480, 580),
+            make_lesson(2, DAY, 530, 580),
+        ]
+        merged = merge_lessons(lessons, merging_cfg())
+        self.assertEqual(len(merged), 1)
+        self.assertEqual((merged[0].start_min, merged[0].end_min), (480, 580))
 
     def test_different_day_blocks_merge(self):
         lessons = [

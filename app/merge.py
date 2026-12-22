@@ -24,34 +24,34 @@ def _merge_category(lesson, mcfg):
     return lesson.category
 
 
-def can_merge(group, lesson, mcfg):
-    if group.day != lesson.day:
-        return False
-    if group.end_min != lesson.start_min:
-        return False
-    if group.exam != lesson.exam:
-        return False
-    if _merge_category(group, mcfg) != _merge_category(lesson, mcfg):
-        return False
-    if group.subject != lesson.subject:
-        return False
-    if mcfg["strict_teacher"] and group.teachers != lesson.teachers:
-        return False
-    if mcfg["strict_room"] and group.rooms != lesson.rooms:
-        return False
-    if mcfg["strict_class"] and group.classes != lesson.classes:
-        return False
+def _merge_key(lesson, mcfg):
+    key = [lesson.day, lesson.subject, _merge_category(lesson, mcfg), lesson.exam]
+    if mcfg["strict_teacher"]:
+        key.append(tuple(lesson.teachers))
+    if mcfg["strict_room"]:
+        key.append(tuple(lesson.rooms))
+    if mcfg["strict_class"]:
+        key.append(tuple(lesson.classes))
     if not mcfg["allow_metadata_loss"]:
-        for field_name in METADATA_FIELDS:
-            if getattr(group, field_name) != getattr(lesson, field_name):
-                return False
-    return True
+        key.extend(getattr(lesson, field_name) for field_name in METADATA_FIELDS)
+    return tuple(key)
 
 
-def _merge_pair(group, lesson, mcfg):
+def _is_short_break(group, lesson, mcfg):
+    gap = lesson.start_min - group.end_min
+    limit = mcfg.get("max_break_minutes")
+    if limit is not None:
+        return gap <= limit
+    previous = group.last_duration or (group.end_min - group.start_min)
+    following = lesson.end_min - lesson.start_min
+    return gap < min(previous, following)
+
+
+def _merge_pair(group, lesson):
     merged = copy.copy(group)
-    merged.end_min = lesson.end_min
+    merged.end_min = max(group.end_min, lesson.end_min)
     merged.parts = group.parts + lesson.parts
+    merged.last_duration = lesson.end_min - lesson.start_min
     for field_name in LIST_FIELDS:
         setattr(merged, field_name, _distinct(getattr(group, field_name) + getattr(lesson, field_name)))
     merged.subject_long = _join_distinct(group.subject_long, lesson.subject_long)
@@ -63,10 +63,27 @@ def _merge_pair(group, lesson, mcfg):
 def merge_lessons(lessons, mcfg):
     if not mcfg["enabled"]:
         return list(lessons)
+    buckets = {}
+    for lesson in lessons:
+        buckets.setdefault(_merge_key(lesson, mcfg), []).append(lesson)
     merged = []
-    for lesson in sorted(lessons, key=lambda item: (item.day, item.start_min, item.end_min, item.id)):
-        if merged and can_merge(merged[-1], lesson, mcfg):
-            merged[-1] = _merge_pair(merged[-1], lesson, mcfg)
-        else:
-            merged.append(lesson)
+    for bucket in buckets.values():
+        bucket.sort(key=lambda item: (item.day, item.start_min, item.end_min, item.id))
+        current = None
+        for lesson in bucket:
+            if current is None:
+                current = lesson
+                continue
+            if current.day != lesson.day:
+                merged.append(current)
+                current = lesson
+                continue
+            if lesson.start_min <= current.end_min or _is_short_break(current, lesson, mcfg):
+                current = _merge_pair(current, lesson)
+            else:
+                merged.append(current)
+                current = lesson
+        if current is not None:
+            merged.append(current)
+    merged.sort(key=lambda item: (item.day, item.start_min, item.end_min, item.id))
     return merged
