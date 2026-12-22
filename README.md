@@ -77,7 +77,7 @@ Every environment variable overrides the matching `config.yaml` key; empty value
 | `cancelled` | `keep`, `mark`, `title_prefix`, `ics_status` | `keep`, `true`, `""`, `true` |
 | `exams` | `mode`, `mark` | `keep`, `true` |
 | `merging` | `enabled`, `strict_room`, `strict_teacher`, `strict_class` | all `true` |
-| | `allow_metadata_loss`, `irregular_as_normal` | `false`, `true` |
+| | `allow_metadata_loss`, `irregular_as_normal`, `max_break_minutes` | `false`, `true`, `null` (dynamic) |
 | `cache` | `max_age` | `3600` |
 | `http` | `host`, `path`, `health_path` | `0.0.0.0`, `/calendar.ics`, `/health` |
 | `logging` | `level` | `INFO` |
@@ -101,7 +101,7 @@ All of these can also be set in the shell instead:
 | `CANCELLED_MARKER`, `EXAM_MARKER`, `EXAM_SHORT_MARKER` | marker texts |
 | `CANCELLED_KEEP`, `CANCELLED_MARK`, `CANCELLED_TITLE_PREFIX`, `CANCELLED_ICS_STATUS` | cancellation |
 | `EXAMS_MODE`, `EXAMS_MARK` | exams |
-| `MERGE_ENABLED`, `MERGE_STRICT_ROOM`, `MERGE_STRICT_TEACHER`, `MERGE_STRICT_CLASS`, `MERGE_ALLOW_METADATA_LOSS`, `MERGE_IRREGULAR_AS_NORMAL` | merging |
+| `MERGE_ENABLED`, `MERGE_STRICT_ROOM`, `MERGE_STRICT_TEACHER`, `MERGE_STRICT_CLASS`, `MERGE_ALLOW_METADATA_LOSS`, `MERGE_IRREGULAR_AS_NORMAL`, `MERGE_MAX_BREAK_MINUTES` | merging |
 | `CACHE_MAX_AGE` | cache |
 | `HTTP_HOST`, `HTTP_PATH` | HTTP bind/path |
 | `LOG_LEVEL` | logging |
@@ -182,14 +182,17 @@ never skipped because of missing data.
 
 ## Merging, cancelled lessons and exams
 
-- **Merging** (`merging.enabled`, default on): consecutive lessons where lesson N ends exactly when
-  N+1 starts are merged into one event if subject, teacher, room, class, code category and exam
-  presence match. `strict_room` / `strict_teacher` / `strict_class` (default all true) decide
-  whether a differing value blocks the merge; when merging is allowed anyway, distinct values are
-  listed comma-separated. Cancelled lessons only merge with cancelled lessons, exam lessons only
-  with exam lessons. Per-lesson metadata that would be lost (different exam names, info texts)
-  blocks merging unless `allow_metadata_loss: true`. `irregular` counts as normal unless
-  `irregular_as_normal: false`.
+- **Merging** (`merging.enabled`, default on): lessons with matching subject, teacher, room, class,
+  code category and exam presence are merged into one event. Back-to-back lessons merge as before;
+  a gap also merges when it is a **short break** — by default when it is shorter than both lessons,
+  or up to `merging.max_break_minutes` when that is set. Lessons are grouped by their matching
+  details first, so overlapping lessons of other subjects no longer block merging, and overlapping
+  lessons with identical details are combined into one event. `strict_room` / `strict_teacher` /
+  `strict_class` (default all true) decide whether a differing value blocks the merge; when merging
+  is allowed anyway, distinct values are listed comma-separated. Cancelled lessons only merge with
+  cancelled lessons, exam lessons only with exam lessons. Per-lesson metadata that would be lost
+  (different exam names, info texts) blocks merging unless `allow_metadata_loss: true`. `irregular`
+  counts as normal unless `irregular_as_normal: false`.
 - **Cancelled lessons**: `cancelled.keep: keep|skip` controls whether the event exists at all;
   `cancelled.mark` controls the `{cancelled}` placeholder; `cancelled.title_prefix` (e.g.
   `"[CANCELLED] "`) prepends the title; `cancelled.ics_status` (default true) writes
