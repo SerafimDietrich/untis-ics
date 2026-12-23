@@ -69,18 +69,18 @@ The default date range is the current week plus the next four weeks (`days_back:
 | `templates.title` | `TEMPLATE_TITLE` | `{subject} {exam_short} {cancelled}` | Event title template |
 | `templates.description` | `TEMPLATE_DESCRIPTION` | Subject/Teacher/Room/Class + `{exam}` lines | Event description template (multi-line) |
 | `templates.default_subject`, `templates.default_room`, `templates.placeholder_default` | `DEFAULT_SUBJECT`, `DEFAULT_ROOM`, `PLACEHOLDER_DEFAULT` | `No subject`, `""`, `""` | Fallbacks for missing subject, missing room/location, and unknown/empty placeholders |
+| `templates.normal_marker` | `NORMAL_MARKER` | `normal` | Text for `{code}` when a lesson has no code |
 | `templates.cancelled_marker`, `templates.exam_marker`, `templates.exam_short_marker` | `CANCELLED_MARKER`, `EXAM_MARKER`, `EXAM_SHORT_MARKER` | `Cancelled`, `Exam`, `Exam` | Marker texts for `{cancelled}`, `{exam}`, `{exam_short}` |
 | `cancelled.keep` | `CANCELLED_KEEP` | `keep` | `keep` or `skip`: whether cancelled events exist at all |
-| `cancelled.mark` | `CANCELLED_MARK` | `true` | Fill the `{cancelled}` placeholder for cancelled lessons |
-| `cancelled.title_prefix` | `CANCELLED_TITLE_PREFIX` | `""` | Text prepended to cancelled titles, e.g. `[CANCELLED] ` |
 | `cancelled.ics_status` | `CANCELLED_ICS_STATUS` | `true` | Write `STATUS:CANCELLED` into cancelled VEVENTs |
-| `exams.mode`, `exams.mark` | `EXAMS_MODE`, `EXAMS_MARK` | `keep`, `true` | Keep/skip exam lessons; fill `{exam}`/`{exam_short}` |
+| `exams.mode` | `EXAMS_MODE` | `keep` | Keep or skip exam lessons |
 | `merging.enabled` | `MERGE_ENABLED` | `true` | Merge matching lessons into one event |
 | `merging.strict_room`, `merging.strict_teacher`, `merging.strict_class` | `MERGE_STRICT_ROOM`, `MERGE_STRICT_TEACHER`, `MERGE_STRICT_CLASS` | all `true` | Whether differing rooms/teachers/classes block a merge |
 | `merging.allow_metadata_loss` | `MERGE_ALLOW_METADATA_LOSS` | `false` | Allow merging when exam names/info texts would be lost |
 | `merging.irregular_as_normal` | `MERGE_IRREGULAR_AS_NORMAL` | `true` | Treat `irregular` lessons as normal for merging |
 | `merging.max_break_minutes` | `MERGE_MAX_BREAK_MINUTES` | `null` | Fixed maximum gap (minutes) that still merges; `null` = gap shorter than both lessons |
-| `cache.max_age` | `CACHE_MAX_AGE` | `3600` | Cache lifetime in seconds; also the delay after upstream failures |
+| `cache.max_age` | `CACHE_MAX_AGE` | `3600` | Cache lifetime in seconds |
+| `cache.failure_backoff` | `CACHE_FAILURE_BACKOFF` | `300` | Delay before retrying WebUntis after a failed fetch (set `900` for 15-minute retries) |
 | `http.host` | `HTTP_HOST` | `0.0.0.0` | HTTP listen address |
 | — | `HTTP_PORT` | `8080` | Container listen port + published port (Compose) |
 | `http.path`, `http.health_path` | `HTTP_PATH` | `/calendar.ics`, `/health` | Feed and health-check URL paths |
@@ -139,7 +139,7 @@ session errors.
 | `{room}`, `{room_long}` | Room name(s) (fallback: `default_room`) |
 | `{class}`, `{class_long}` | Class short/long name(s) |
 | `{date}`, `{start}`, `{end}` | `2024-01-15`, `08:00`, `08:50` (event start/end) |
-| `{code}` | Lesson code (`normal`, `cancelled`, `irregular`, ...) |
+| `{code}` | Lesson code; empty codes use `normal_marker` |
 | `{exam}` | Exam name(s), empty when no exam |
 | `{exam_short}` | `exam_short_marker` text when an exam is present, else empty |
 | `{cancelled}` | `cancelled_marker` text when cancelled, else empty |
@@ -153,34 +153,12 @@ descriptions are supported; commas, semicolons, backslashes and newlines are esc
 automatically. Lessons without a subject or room are kept and rendered with the configured
 defaults — they are never skipped because of missing data.
 
-## Merging, cancelled lessons and exams
-
-- **Merging** (`merging.enabled`, default on): lessons with matching subject, teacher, room, class,
-  code category and exam presence are merged into one event. Back-to-back lessons merge as before;
-  a gap also merges when it is a **short break** — by default when it is shorter than both lessons,
-  or up to `merging.max_break_minutes` when that is set. Lessons are grouped by their matching
-  details first, so overlapping lessons of other subjects no longer block merging, and overlapping
-  lessons with identical details are combined into one event. `strict_room` / `strict_teacher` /
-  `strict_class` (default all true) decide whether a differing value blocks the merge; when merging
-  is allowed anyway, distinct values are listed comma-separated. Per-lesson metadata that would be
-  lost (different exam names, info texts) blocks merging unless `allow_metadata_loss: true`.
-  `irregular` counts as normal unless `irregular_as_normal: false`.
-- **Cancelled lessons** (`code: cancelled` or `cancellation`) are handled at three independent
-  layers, because they affect different things:
-  1. **Existence** — `cancelled.keep: keep|skip` decides whether a VEVENT exists at all.
-  2. **Text marking** — `cancelled.mark` fills the `{cancelled}` placeholder in title/description
-     (text: `cancelled_marker`); `cancelled.title_prefix` additionally prepends e.g. `[CANCELLED] `
-     to the title, even when the template does not use `{cancelled}`.
-  3. **Calendar semantics** — `cancelled.ics_status` writes `STATUS:CANCELLED`, which calendar
-     clients may show as struck-through or remove from the view.
-
-  Defaults: keep the event, mark it via templates, set `STATUS:CANCELLED`, no title prefix. You
-  only need to change these options if you want different behavior in specific clients. Cancelled
-  lessons only merge with other cancelled lessons.
-- **Exams** are detected from the lesson's `exam` data or `lstype: ex` — a plain lesson text
-  (`lstext`) alone does not mark a lesson as an exam. `exams.mode: keep|skip` controls existence,
-  `exams.mark` controls the `{exam}`/`{exam_short}` placeholders. Exam lessons only merge with exam
-  lessons.
+`{teacher_long}`, `{room_long}` and `{class_long}` are the WebUntis `longname` values; WebUntis
+period entries do not include first names. Full teacher names would require the `getTeachers`
+master-data call (extra permissions), which this service intentionally avoids. All marker and
+fallback texts (`default_subject`, `default_room`, `placeholder_default`, `normal_marker`,
+`cancelled_marker`, `exam_marker`, `exam_short_marker`) are configurable, so events can be fully
+localized (e.g. `cancelled_marker: Ausfall`).
 
 ## Caching, failures and abuse protection
 
@@ -190,9 +168,9 @@ single-flight (a lock), so concurrent requests never trigger parallel upstream f
 
 If the upstream fetch fails, the stale cached feed is served with a warning; without any cache yet
 the endpoint answers `502`. After a failed regeneration, further upstream attempts are delayed by
-`cache.max_age`: during an outage you get the stale feed (or `503` with `Retry-After`) instead of
-every request calling WebUntis again. Authentication is checked before any upstream call, and
-`/health` never calls upstream.
+`cache.failure_backoff` (default 300 s; set `900` for 15-minute retries): during an outage you get
+the stale feed (or `503` with `Retry-After`) instead of every request calling WebUntis again.
+Authentication is checked before any upstream call, and `/health` never calls upstream.
 
 Logs are JSON lines on stdout (config summary without secrets, cache hits/misses, upstream errors,
 regeneration duration). Secrets are masked in the config summary and never logged.
