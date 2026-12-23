@@ -78,6 +78,17 @@ class CacheTest(unittest.TestCase):
             service.get_ics()
         self.assertEqual(client.calls, 1)
 
+    def test_failure_backoff_zero_retries_immediately(self):
+        cfg = make_cfg(mutate=lambda c: c["cache"].update({"failure_backoff": 0}))
+        client = FakeClient()
+        client.error = RuntimeError("down")
+        service = make_service(cfg, client)
+        with self.assertRaises(RuntimeError):
+            service.get_ics()
+        with self.assertRaises(RuntimeError):
+            service.get_ics()
+        self.assertEqual(client.calls, 2)
+
     def test_failure_backoff_serves_stale_without_upstream(self):
         cfg = make_cfg()
         client = FakeClient([make_lesson()])
@@ -135,11 +146,10 @@ class FilterAndEventTest(unittest.TestCase):
         events = lessons_to_events(lessons, cfg, TZ)
         self.assertEqual([event["lesson"].id for event in events], [1])
 
-    def test_cancelled_title_prefix_and_status(self):
-        cfg = make_cfg(mutate=lambda c: c["cancelled"].update({"title_prefix": "[CANCELLED] "}))
+    def test_cancelled_marker_in_title(self):
+        cfg = make_cfg(mutate=lambda c: c["templates"].update({"cancelled_marker": "Ausfall"}))
         events = lessons_to_events([make_lesson(code="cancelled")], cfg, TZ)
-        self.assertTrue(events[0]["summary"].startswith("[CANCELLED] "))
-        self.assertIn("Cancelled", events[0]["summary"])
+        self.assertIn("Ausfall", events[0]["summary"])
 
     def test_default_location_when_room_missing(self):
         cfg = make_cfg(mutate=lambda c: c["templates"].update({"default_room": "TBD"}))

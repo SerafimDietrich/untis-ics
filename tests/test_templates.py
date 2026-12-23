@@ -56,7 +56,7 @@ class TemplateTest(unittest.TestCase):
         cfg = make_cfg()
         lesson = make_lesson(exam=True, exam_name="Mathe-Klausur")
         self.assertEqual(render("{exam}|{exam_short}", lesson, cfg), "Mathe-Klausur|Exam")
-        self.assertEqual(render("{exam}|{exam_short}", lesson, cfg, exam_active=False), "|")
+        self.assertEqual(render("{exam}|{exam_short}", make_lesson(), cfg), "|")
 
     def test_exam_without_name_uses_marker(self):
         cfg = make_cfg()
@@ -67,7 +67,15 @@ class TemplateTest(unittest.TestCase):
         cfg = make_cfg()
         lesson = make_lesson(code="cancelled")
         self.assertEqual(render("{cancelled}", lesson, cfg), "Cancelled")
-        self.assertEqual(render("{cancelled}", lesson, cfg, cancelled_active=False), "")
+        cfg["templates"]["cancelled_marker"] = "Ausfall"
+        self.assertEqual(render("{cancelled}", lesson, cfg), "Ausfall")
+
+    def test_normal_marker_is_configurable(self):
+        cfg = make_cfg()
+        self.assertEqual(render("{code}", make_lesson(), cfg), "normal")
+        cfg["templates"]["normal_marker"] = "Regulär"
+        self.assertEqual(render("{code}", make_lesson(), cfg), "Regulär")
+        self.assertEqual(render("{code}", make_lesson(code="irregular"), cfg), "irregular")
 
     def test_class_long_placeholder(self):
         cfg = make_cfg()

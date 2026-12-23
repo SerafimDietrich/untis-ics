@@ -16,6 +16,8 @@ class ConfigTest(unittest.TestCase):
         self.assertTrue(cfg["merging"]["enabled"])
         self.assertTrue(cfg["merging"]["strict_room"])
         self.assertEqual(cfg["cache"]["max_age"], 3600)
+        self.assertEqual(cfg["cache"]["failure_backoff"], 300)
+        self.assertEqual(cfg["templates"]["normal_marker"], "normal")
         self.assertEqual(cfg["http"]["path"], "/calendar.ics")
         self.assertEqual(cfg["cancelled"]["keep"], "keep")
 
@@ -49,6 +51,9 @@ class ConfigTest(unittest.TestCase):
             )
             cfg = load_config(path=str(path), env={"WU_PASSWORD": ""})
         self.assertEqual(cfg["webuntis"]["password"], "file-pass")
+
+    def test_failure_backoff_config(self):
+        self.assertEqual(make_cfg({"CACHE_FAILURE_BACKOFF": "900"})["cache"]["failure_backoff"], 900)
 
     def test_max_break_minutes_config(self):
         self.assertIsNone(make_cfg()["merging"]["max_break_minutes"])

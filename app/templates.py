@@ -4,19 +4,19 @@ PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
 MARKER_KEYS = {"exam", "exam_short", "cancelled"}
 
 
-def build_values(lesson, tcfg, start_dt, end_dt, exam_active, cancelled_active):
+def build_values(lesson, tcfg, start_dt, end_dt):
     placeholder_default = tcfg["placeholder_default"]
     subject = lesson.subject or tcfg["default_subject"]
     subject_long = lesson.subject_long or lesson.subject or tcfg["default_subject"]
     room = ", ".join(lesson.rooms) or tcfg["default_room"]
 
-    if lesson.exam and exam_active:
+    if lesson.exam:
         exam = lesson.exam_name or tcfg["exam_marker"]
         exam_short = tcfg["exam_short_marker"]
     else:
         exam = ""
         exam_short = ""
-    cancelled = tcfg["cancelled_marker"] if (lesson.cancelled and cancelled_active) else ""
+    cancelled = tcfg["cancelled_marker"] if lesson.cancelled else ""
 
     values = {
         "subject": subject,
@@ -30,7 +30,7 @@ def build_values(lesson, tcfg, start_dt, end_dt, exam_active, cancelled_active):
         "date": start_dt.date().isoformat(),
         "start": start_dt.strftime("%H:%M"),
         "end": end_dt.strftime("%H:%M"),
-        "code": lesson.code or "normal",
+        "code": lesson.code or tcfg["normal_marker"],
         "exam": exam,
         "exam_short": exam_short,
         "cancelled": cancelled,
@@ -46,8 +46,8 @@ def build_values(lesson, tcfg, start_dt, end_dt, exam_active, cancelled_active):
     return resolved
 
 
-def render_template(template, lesson, tcfg, start_dt, end_dt, exam_active=True, cancelled_active=True):
-    values = build_values(lesson, tcfg, start_dt, end_dt, exam_active, cancelled_active)
+def render_template(template, lesson, tcfg, start_dt, end_dt):
+    values = build_values(lesson, tcfg, start_dt, end_dt)
 
     def replace(match):
         key = match.group(1)

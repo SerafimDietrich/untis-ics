@@ -82,7 +82,7 @@ class ServerTest(unittest.TestCase):
         service.error = UpstreamUnavailable("down")
         status, headers, _ = self.request(server, "/calendar.ics")
         self.assertEqual(status, 503)
-        self.assertEqual(headers["Retry-After"], "3600")
+        self.assertEqual(headers["Retry-After"], "300")
 
     def test_bearer_token_required(self):
         server, _ = self.start(mutate=lambda c: c["http"].update({"bearer_token": "tok"}))

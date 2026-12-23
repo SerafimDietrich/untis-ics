@@ -30,19 +30,17 @@ templates:
   default_subject: No subject
   default_room: ""
   placeholder_default: ""
+  normal_marker: normal
   cancelled_marker: Cancelled
   exam_marker: Exam
   exam_short_marker: Exam
 
 cancelled:
   keep: keep
-  mark: true
-  title_prefix: ""
   ics_status: true
 
 exams:
   mode: keep
-  mark: true
 
 merging:
   enabled: true
@@ -55,6 +53,7 @@ merging:
 
 cache:
   max_age: 3600
+  failure_backoff: 300
 
 http:
   host: 0.0.0.0

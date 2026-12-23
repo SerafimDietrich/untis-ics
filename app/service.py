@@ -39,16 +39,8 @@ def lessons_to_events(lessons, cfg, tz):
             continue
         start_dt = datetime.combine(lesson.day, dt_time(lesson.start_min // 60, lesson.start_min % 60), tz)
         end_dt = datetime.combine(lesson.day, dt_time(lesson.end_min // 60, lesson.end_min % 60), tz)
-        exam_active = lesson.exam and cfg["exams"]["mark"]
-        cancelled_active = lesson.cancelled and cfg["cancelled"]["mark"]
-        summary = render_template(
-            tcfg["title"], lesson, tcfg, start_dt, end_dt, exam_active, cancelled_active
-        )
-        description = render_template(
-            tcfg["description"], lesson, tcfg, start_dt, end_dt, exam_active, cancelled_active
-        )
-        if lesson.cancelled and cfg["cancelled"]["title_prefix"]:
-            summary = cfg["cancelled"]["title_prefix"] + summary
+        summary = render_template(tcfg["title"], lesson, tcfg, start_dt, end_dt)
+        description = render_template(tcfg["description"], lesson, tcfg, start_dt, end_dt)
         events.append(
             {
                 "lesson": lesson,
@@ -85,6 +77,7 @@ class TimetableService:
 
     def get_ics(self):
         max_age = int(self.cfg["cache"]["max_age"])
+        failure_backoff = int(self.cfg["cache"]["failure_backoff"])
         with self._lock:
             now = time.monotonic()
             if self._cache is not None:
@@ -96,15 +89,15 @@ class TimetableService:
                 if self._cache is not None:
                     return self._cache["ics"], "stale"
                 raise UpstreamUnavailable(str(self._last_error))
-            return self._regenerate_locked(max_age)
+            return self._regenerate_locked(failure_backoff)
 
-    def _regenerate_locked(self, max_age):
+    def _regenerate_locked(self, failure_backoff):
         started = time.monotonic()
         try:
             ics, count = self._generate()
         except Exception as error:
             self._last_error = error
-            self._retry_after = started + max_age
+            self._retry_after = started + failure_backoff
             if self._cache is not None:
                 age = time.monotonic() - self._cache["fetched_at"]
                 self.log.warning(

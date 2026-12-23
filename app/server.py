@@ -58,7 +58,8 @@ class FeedHandler(BaseHTTPRequestHandler):
             ics, cache_status = self.server.service.get_ics()
         except UpstreamUnavailable as error:
             self.server.log.warning("feed_upstream_backoff", error=str(error))
-            self._send(503, "upstream unavailable; retry later\n", headers={"Retry-After": str(max_age)})
+            retry_after = int(self.server.cfg["cache"]["failure_backoff"])
+            self._send(503, "upstream unavailable; retry later\n", headers={"Retry-After": str(retry_after)})
             return
         except Exception as error:
             self.server.log.error("feed_generation_failed", error=str(error))
