@@ -127,6 +127,31 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(merged[0].teachers, ["A", "B"])
         self.assertEqual(merged[0].classes, ["1A", "1B"])
 
+    def test_strict_teacher_keeps_different_teachers_separate(self):
+        lessons = [
+            make_lesson(1, DAY, 480, 530, subject="MEDT", teachers=["STF"]),
+            make_lesson(2, DAY, 530, 580, subject="MEDT", teachers=["WAG"]),
+            make_lesson(3, DAY, 580, 630, subject="MEDT", teachers=["WAG"]),
+        ]
+        merged = merge_lessons(lessons, merging_cfg(strict_teacher=True))
+        self.assertEqual(len(merged), 2)
+        self.assertEqual(merged[0].teachers, ["STF"])
+        self.assertEqual((merged[0].start_min, merged[0].end_min), (480, 530))
+        self.assertEqual(merged[1].teachers, ["WAG"])
+        self.assertEqual((merged[1].start_min, merged[1].end_min), (530, 630))
+        self.assertEqual(merged[1].parts, 2)
+
+    def test_non_strict_teacher_lists_distinct_teachers(self):
+        lessons = [
+            make_lesson(1, DAY, 480, 530, subject="MEDT", teachers=["STF"]),
+            make_lesson(2, DAY, 530, 580, subject="MEDT", teachers=["WAG"]),
+            make_lesson(3, DAY, 580, 630, subject="MEDT", teachers=["WAG"]),
+        ]
+        merged = merge_lessons(lessons, merging_cfg(strict_teacher=False))
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0].teachers, ["STF", "WAG"])
+        self.assertEqual((merged[0].start_min, merged[0].end_min), (480, 630))
+
     def test_subject_mismatch_always_blocks(self):
         lessons = [
             make_lesson(1, DAY, 480, 530, subject="MA"),
