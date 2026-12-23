@@ -2,7 +2,7 @@
 
 A small HTTP service that converts a WebUntis school timetable into an iCalendar (ICS) feed.
 Your calendar client (Google Calendar, Outlook, Apple Calendar, ...) subscribes to a single URL
-and receives one event per lesson (or per merged block of adjacent lessons).
+and receives one event per lesson, or per merged block of matching lessons.
 
 - Python 3.12, standard library + PyYAML only; shipped as a small Docker image.
 - WebUntis JSON-RPC login with optional TOTP (RFC 6238) 2FA and automatic re-authentication.
@@ -19,8 +19,8 @@ and receives one event per lesson (or per merged block of adjacent lessons).
 | anything else | `404`. |
 
 Optional authentication on the feed URL: `Authorization: Bearer <token>` or HTTP basic auth.
-When a bearer token is configured you can also pass it as `?token=<token>` (useful for calendar
-apps that cannot send auth headers, see below).
+With a bearer token you can also pass `?token=<token>` (useful for calendar apps that cannot send
+auth headers, see below).
 
 ## Quick start (Docker)
 
@@ -33,19 +33,10 @@ docker compose up --build -d
 curl http://localhost:8080/calendar.ics
 ```
 
-The feed is then available at `http://<host>:8080/calendar.ics`. Put it behind HTTPS for real use
+The feed is available at `http://<host>:<port>/calendar.ics`. Put it behind HTTPS for real use
 (e.g. the reverse proxy on your Proxmox host), because the feed URL is a capability URL.
 
-To change the port, set `HTTP_PORT` — in the shell or in a `.env` file next to
-`docker-compose.yml` (see `.env.example`). Compose publishes that port and passes it to the app,
-so listener and mapping always match:
-
-```bash
-HTTP_PORT=9090 docker compose up -d
-# feed: http://<host>:9090/calendar.ics
-```
-
-### Configuration
+## Configuration
 
 Configuration is split into two files so secrets are never duplicated:
 
@@ -55,73 +46,57 @@ Configuration is split into two files so secrets are never duplicated:
 - **`.env`** — secrets and the port (copy `.env.example`). Docker Compose reads it automatically;
   `docker-compose.yml` passes the listed variables to the container.
 
-**Where does the password go?** In `.env` as `WU_PASSWORD=...` — never in `config.yaml`. The same
-applies to `WU_TOTP_SECRET` and `HTTP_BEARER_TOKEN`. `HTTP_PORT` in `.env` sets both the container
-listener and the published port.
-
 Every environment variable overrides the matching `config.yaml` key; empty values count as unset.
-
-### `config.yaml` keys
-
-| Area | Keys | Default |
-| --- | --- | --- |
-| `webuntis` | `school`, `server`, `username` | placeholders — fill in your own |
-| | `user_agent`, `timeout`, `retries` | `webuntis-ics/1.0`, `30`, `3` |
-| `timetable` | `element_type`, `element_id` | `STUDENT`, `0` (required) |
-| | `days_back`, `days_forward`, `align_to_week` | `0`, `28`, `true` |
-| | `subject_include`, `subject_exclude` | `[]` |
-| `ics` | `timezone`, `calname` | `Europe/Berlin`, `WebUntis Timetable` |
-| `templates` | `title`, `description` | see `config.example.yaml` |
-| | `default_subject`, `default_room`, `placeholder_default` | `No subject`, `""`, `""` |
-| | `cancelled_marker`, `exam_marker`, `exam_short_marker` | `Cancelled`, `Exam`, `Exam` |
-| `cancelled` | `keep`, `mark`, `title_prefix`, `ics_status` | `keep`, `true`, `""`, `true` |
-| `exams` | `mode`, `mark` | `keep`, `true` |
-| `merging` | `enabled`, `strict_room`, `strict_teacher`, `strict_class` | all `true` |
-| | `allow_metadata_loss`, `irregular_as_normal`, `max_break_minutes` | `false`, `true`, `null` (dynamic) |
-| `cache` | `max_age` | `3600` |
-| `http` | `host`, `path`, `health_path` | `0.0.0.0`, `/calendar.ics`, `/health` |
-| `logging` | `level` | `INFO` |
-
-### Environment variables (`.env`)
-
-All of these can also be set in the shell instead:
-
-| Variable | Purpose |
-| --- | --- |
-| `WU_PASSWORD` | WebUntis password (secret) |
-| `WU_TOTP_SECRET` | optional base32 TOTP secret for 2FA (secret) |
-| `HTTP_PORT` | container listen port + published port |
-| `HTTP_BEARER_TOKEN`, `HTTP_BASIC_AUTH` | optional feed authentication (secret) |
-| `WU_SCHOOL`, `WU_SERVER`, `WU_USERNAME` | override `webuntis.*` |
-| `WU_USER_AGENT`, `WU_TIMEOUT`, `WU_RETRIES` | upstream client behavior |
-| `WU_ELEMENT_TYPE`, `WU_ELEMENT_ID`, `WU_DAYS_BACK`, `WU_DAYS_FORWARD` | timetable selection |
-| `WU_SUBJECT_INCLUDE`, `WU_SUBJECT_EXCLUDE` | subject filters (comma-separated) |
-| `ICS_TIMEZONE`, `ICS_CALNAME` | calendar name/timezone |
-| `TEMPLATE_TITLE`, `TEMPLATE_DESCRIPTION`, `DEFAULT_SUBJECT`, `DEFAULT_ROOM`, `PLACEHOLDER_DEFAULT` | templates |
-| `CANCELLED_MARKER`, `EXAM_MARKER`, `EXAM_SHORT_MARKER` | marker texts |
-| `CANCELLED_KEEP`, `CANCELLED_MARK`, `CANCELLED_TITLE_PREFIX`, `CANCELLED_ICS_STATUS` | cancellation |
-| `EXAMS_MODE`, `EXAMS_MARK` | exams |
-| `MERGE_ENABLED`, `MERGE_STRICT_ROOM`, `MERGE_STRICT_TEACHER`, `MERGE_STRICT_CLASS`, `MERGE_ALLOW_METADATA_LOSS`, `MERGE_IRREGULAR_AS_NORMAL`, `MERGE_MAX_BREAK_MINUTES` | merging |
-| `CACHE_MAX_AGE` | cache |
-| `HTTP_HOST`, `HTTP_PATH` | HTTP bind/path |
-| `LOG_LEVEL` | logging |
-
 The default date range is the current week plus the next four weeks (`days_back: 0`,
 `days_forward: 28`, `align_to_week: true` expands to Monday–Sunday boundaries).
 
-Transient upstream connection errors (e.g. a reset while DNS round-robins between server IPs) are
-retried `webuntis.retries` times with backoff.
+| `config.yaml` key | Env var | Default | Purpose |
+| --- | --- | --- | --- |
+| `webuntis.school` | `WU_SCHOOL` | — | School name, the `?school=` parameter |
+| `webuntis.server` | `WU_SERVER` | — | WebUntis base URL, e.g. `https://school.webuntis.com` |
+| `webuntis.username` | `WU_USERNAME` | — | WebUntis login name |
+| — | `WU_PASSWORD` | — | WebUntis password (secret, `.env` only) |
+| — | `WU_TOTP_SECRET` | — | Optional base32 TOTP secret for 2FA (secret) |
+| `webuntis.user_agent` | `WU_USER_AGENT` | `webuntis-ics/1.0` | User-agent/client string sent to WebUntis |
+| `webuntis.timeout` | `WU_TIMEOUT` | `30` | Upstream HTTP timeout in seconds |
+| `webuntis.retries` | `WU_RETRIES` | `3` | Attempts on transient connection errors; each retry re-resolves DNS |
+| `timetable.element_type` | `WU_ELEMENT_TYPE` | `STUDENT` | Element type: `STUDENT`/`KLASSE`/`TEACHER`/`ROOM`/`SUBJECT` (5/1/2/4/3) |
+| `timetable.element_id` | `WU_ELEMENT_ID` | `0` (required) | Internal WebUntis ID of the student |
+| `timetable.days_back`, `timetable.days_forward` | `WU_DAYS_BACK`, `WU_DAYS_FORWARD` | `0`, `28` | Days before/after today to include |
+| `timetable.align_to_week` | — | `true` | Expand the range to Monday–Sunday week boundaries |
+| `timetable.subject_include`, `timetable.subject_exclude` | `WU_SUBJECT_INCLUDE`, `WU_SUBJECT_EXCLUDE` | `[]` | Keep/drop subjects by short or long name (comma-separated) |
+| `ics.timezone`, `ics.calname` | `ICS_TIMEZONE`, `ICS_CALNAME` | `Europe/Berlin`, `WebUntis Timetable` | IANA timezone for datetimes and calendar display name |
+| `templates.title` | `TEMPLATE_TITLE` | `{subject} {exam_short} {cancelled}` | Event title template |
+| `templates.description` | `TEMPLATE_DESCRIPTION` | Subject/Teacher/Room/Class + `{exam}` lines | Event description template (multi-line) |
+| `templates.default_subject`, `templates.default_room`, `templates.placeholder_default` | `DEFAULT_SUBJECT`, `DEFAULT_ROOM`, `PLACEHOLDER_DEFAULT` | `No subject`, `""`, `""` | Fallbacks for missing subject, missing room/location, and unknown/empty placeholders |
+| `templates.cancelled_marker`, `templates.exam_marker`, `templates.exam_short_marker` | `CANCELLED_MARKER`, `EXAM_MARKER`, `EXAM_SHORT_MARKER` | `Cancelled`, `Exam`, `Exam` | Marker texts for `{cancelled}`, `{exam}`, `{exam_short}` |
+| `cancelled.keep` | `CANCELLED_KEEP` | `keep` | `keep` or `skip`: whether cancelled events exist at all |
+| `cancelled.mark` | `CANCELLED_MARK` | `true` | Fill the `{cancelled}` placeholder for cancelled lessons |
+| `cancelled.title_prefix` | `CANCELLED_TITLE_PREFIX` | `""` | Text prepended to cancelled titles, e.g. `[CANCELLED] ` |
+| `cancelled.ics_status` | `CANCELLED_ICS_STATUS` | `true` | Write `STATUS:CANCELLED` into cancelled VEVENTs |
+| `exams.mode`, `exams.mark` | `EXAMS_MODE`, `EXAMS_MARK` | `keep`, `true` | Keep/skip exam lessons; fill `{exam}`/`{exam_short}` |
+| `merging.enabled` | `MERGE_ENABLED` | `true` | Merge matching lessons into one event |
+| `merging.strict_room`, `merging.strict_teacher`, `merging.strict_class` | `MERGE_STRICT_ROOM`, `MERGE_STRICT_TEACHER`, `MERGE_STRICT_CLASS` | all `true` | Whether differing rooms/teachers/classes block a merge |
+| `merging.allow_metadata_loss` | `MERGE_ALLOW_METADATA_LOSS` | `false` | Allow merging when exam names/info texts would be lost |
+| `merging.irregular_as_normal` | `MERGE_IRREGULAR_AS_NORMAL` | `true` | Treat `irregular` lessons as normal for merging |
+| `merging.max_break_minutes` | `MERGE_MAX_BREAK_MINUTES` | `null` | Fixed maximum gap (minutes) that still merges; `null` = gap shorter than both lessons |
+| `cache.max_age` | `CACHE_MAX_AGE` | `3600` | Cache lifetime in seconds; also the delay after upstream failures |
+| `http.host` | `HTTP_HOST` | `0.0.0.0` | HTTP listen address |
+| — | `HTTP_PORT` | `8080` | Container listen port + published port (Compose) |
+| `http.path`, `http.health_path` | `HTTP_PATH` | `/calendar.ics`, `/health` | Feed and health-check URL paths |
+| — | `HTTP_BEARER_TOKEN`, `HTTP_BASIC_AUTH` | — | Optional feed authentication (secrets) |
+| `logging.level` | `LOG_LEVEL` | `INFO` | Log level: `DEBUG`, `INFO`, `WARNING`, `ERROR` |
 
 ## WebUntis credentials and the student element ID
 
 Use a WebUntis user that is allowed to see the student's timetable (usually the student's own
-account or a parent account). The `school` is the school name from the WebUntis URL
-(`https://<school>.webuntis.com`), `server` is that base URL.
+account or a parent account). `school` is the school name from the WebUntis URL
+(`https://<school>.webuntis.com`), `server` is that base URL; the password goes to `.env`.
 
-To find the numeric element ID of the student, log in via JSON-RPC and call `getStudents`:
+The reliable way to find the numeric element ID is the JSON-RPC `getStudents` call:
 
 ```bash
-# 1. authenticate (note the sessionId)
+# 1. authenticate (note the sessionId in the result)
 curl -s 'https://SCHOOL.webuntis.com/WebUntis/jsonrpc.do?school=SCHOOL' \
   -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":"1","method":"authenticate",
@@ -134,25 +109,24 @@ curl -s 'https://SCHOOL.webuntis.com/WebUntis/jsonrpc.do?school=SCHOOL' \
   -d '{"jsonrpc":"2.0","id":"2","method":"getStudents","params":{}}'
 ```
 
-The `id` of the matching student entry is the `timetable.element_id` (`element_type: STUDENT`).
+The `id` of the matching student entry is `timetable.element_id` (`element_type: STUDENT`).
 The `12345` in `config.example.yaml` is only a placeholder — with an unknown ID the API answers
 `no such element`.
+
+If your account may not call `getStudents` (error `no right for getStudents()`), the element ID is
+often the person ID visible in the web app's own timetable requests (`resources=<id>` in the
+`/WebUntis/api/rest/view/v1/timetable/entries` URL). The tenant/school ID is **not** the element ID.
 
 ## Two-factor (TOTP)
 
 If your school uses WebUntis 2FA, copy the base32 secret shown with the QR code in your WebUntis
-account security settings and set it as `webuntis.totp_secret`. The service generates the 6-digit
-code (RFC 6238, SHA-1, 30 s step) at login time and sends it as the `otp` field of the
-`authenticate` request. Without a secret, login works exactly as before.
+account security settings into `WU_TOTP_SECRET` in `.env`. The service generates the 6-digit code
+(RFC 6238, SHA-1, 30 s step) at login time and sends it as the `otp` field of the `authenticate`
+request. Without a secret, login works exactly as before. Test the secret with
+`oathtool --totp -b <secret>`.
 
-Test the secret independently with `oathtool`:
-
-```bash
-oathtool --totp -b JBSWY3DPEHPK3PXP
-```
-
-Sessions last roughly 20 minutes of inactivity; the client re-authenticates automatically when an
-upstream call fails.
+Sessions last roughly 20 minutes of inactivity; the client re-authenticates automatically on
+session errors.
 
 ## Templates
 
@@ -163,22 +137,21 @@ upstream call fails.
 | `{subject}`, `{subject_long}` | Subject short/long name (fallback: `default_subject`) |
 | `{teacher}`, `{teacher_long}` | Teacher name(s) |
 | `{room}`, `{room_long}` | Room name(s) (fallback: `default_room`) |
-| `{class}` | Class name(s) |
+| `{class}`, `{class_long}` | Class short/long name(s) |
 | `{date}`, `{start}`, `{end}` | `2024-01-15`, `08:00`, `08:50` (event start/end) |
 | `{code}` | Lesson code (`normal`, `cancelled`, `irregular`, ...) |
 | `{exam}` | Exam name(s), empty when no exam |
 | `{exam_short}` | `exam_short_marker` text when an exam is present, else empty |
 | `{cancelled}` | `cancelled_marker` text when cancelled, else empty |
-| `{info}`, `{lstext}` | WebUntis lesson info/text |
+| `{info}` | Period info of this timetable entry |
+| `{lstext}` | Lesson text from the lesson master data (a different field from `info`) |
 
 Unknown or empty placeholders resolve to `placeholder_default`. Marker placeholders
 (`{exam}`, `{exam_short}`, `{cancelled}`) always resolve to an empty string when not applicable,
 so `"{subject} {exam_short} {cancelled}"` inserts nothing for normal lessons. Multi-line
 descriptions are supported; commas, semicolons, backslashes and newlines are escaped for ICS
-automatically.
-
-Lessons without a subject or room are kept and rendered with the configured defaults — they are
-never skipped because of missing data.
+automatically. Lessons without a subject or room are kept and rendered with the configured
+defaults — they are never skipped because of missing data.
 
 ## Merging, cancelled lessons and exams
 
@@ -189,33 +162,48 @@ never skipped because of missing data.
   details first, so overlapping lessons of other subjects no longer block merging, and overlapping
   lessons with identical details are combined into one event. `strict_room` / `strict_teacher` /
   `strict_class` (default all true) decide whether a differing value blocks the merge; when merging
-  is allowed anyway, distinct values are listed comma-separated. Cancelled lessons only merge with
-  cancelled lessons, exam lessons only with exam lessons. Per-lesson metadata that would be lost
-  (different exam names, info texts) blocks merging unless `allow_metadata_loss: true`. `irregular`
-  counts as normal unless `irregular_as_normal: false`.
-- **Cancelled lessons**: `cancelled.keep: keep|skip` controls whether the event exists at all;
-  `cancelled.mark` controls the `{cancelled}` placeholder; `cancelled.title_prefix` (e.g.
-  `"[CANCELLED] "`) prepends the title; `cancelled.ics_status` (default true) writes
-  `STATUS:CANCELLED`.
-- **Exams**: detected from the lesson's `exam` data or `lstype: ex` — a plain lesson text
-  (`lstext`) alone does not mark a lesson as an exam.
-  `exams.mode: keep|skip` controls existence, `exams.mark` controls the `{exam}`/`{exam_short}`
-  placeholders.
+  is allowed anyway, distinct values are listed comma-separated. Per-lesson metadata that would be
+  lost (different exam names, info texts) blocks merging unless `allow_metadata_loss: true`.
+  `irregular` counts as normal unless `irregular_as_normal: false`.
+- **Cancelled lessons** (`code: cancelled` or `cancellation`) are handled at three independent
+  layers, because they affect different things:
+  1. **Existence** — `cancelled.keep: keep|skip` decides whether a VEVENT exists at all.
+  2. **Text marking** — `cancelled.mark` fills the `{cancelled}` placeholder in title/description
+     (text: `cancelled_marker`); `cancelled.title_prefix` additionally prepends e.g. `[CANCELLED] `
+     to the title, even when the template does not use `{cancelled}`.
+  3. **Calendar semantics** — `cancelled.ics_status` writes `STATUS:CANCELLED`, which calendar
+     clients may show as struck-through or remove from the view.
 
-## Caching and failures
+  Defaults: keep the event, mark it via templates, set `STATUS:CANCELLED`, no title prefix. You
+  only need to change these options if you want different behavior in specific clients. Cancelled
+  lessons only merge with other cancelled lessons.
+- **Exams** are detected from the lesson's `exam` data or `lstype: ex` — a plain lesson text
+  (`lstext`) alone does not mark a lesson as an exam. `exams.mode: keep|skip` controls existence,
+  `exams.mark` controls the `{exam}`/`{exam_short}` placeholders. Exam lessons only merge with exam
+  lessons.
+
+## Caching, failures and abuse protection
 
 Each feed request serves the cached ICS while it is younger than `cache.max_age` seconds;
-otherwise the timetable is fetched from WebUntis, merged, rendered and cached. If the upstream
-fetch fails, the stale cached feed is served with a warning in the logs; without any cache yet the
-endpoint answers `502`. Logs are JSON lines on stdout (config summary without secrets, cache
-hits/misses, upstream errors, regeneration duration).
+otherwise the timetable is fetched from WebUntis, merged, rendered and cached. Regeneration is
+single-flight (a lock), so concurrent requests never trigger parallel upstream fetches.
+
+If the upstream fetch fails, the stale cached feed is served with a warning; without any cache yet
+the endpoint answers `502`. After a failed regeneration, further upstream attempts are delayed by
+`cache.max_age`: during an outage you get the stale feed (or `503` with `Retry-After`) instead of
+every request calling WebUntis again. Authentication is checked before any upstream call, and
+`/health` never calls upstream.
+
+Logs are JSON lines on stdout (config summary without secrets, cache hits/misses, upstream errors,
+regeneration duration). Secrets are masked in the config summary and never logged.
 
 ## Subscribing from a calendar client
 
 Use the full URL of the feed, e.g. `https://calendar.example.com/calendar.ics`.
 
 - **Google Calendar**: Settings → *Add calendar* → *From URL* → paste the URL → *Add calendar*.
-  Google cannot send auth headers; if you configured `http.bearer_token`, append `?token=<token>`.
+  Google cannot send auth headers; if you configured `http.bearer_token` via `HTTP_BEARER_TOKEN`,
+  append `?token=<token>`.
 - **Apple Calendar / macOS**: File → *New Calendar Subscription*, paste the URL, enter credentials
   if basic auth is configured.
 - **Outlook**: *Add calendar* → *Subscribe from web*, paste the URL.
