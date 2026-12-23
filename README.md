@@ -75,7 +75,7 @@ The default date range is the current week plus the next four weeks (`days_back:
 | `cancelled.ics_status` | `CANCELLED_ICS_STATUS` | `true` | Write `STATUS:CANCELLED` into cancelled VEVENTs |
 | `exams.mode` | `EXAMS_MODE` | `keep` | Keep or skip exam lessons |
 | `merging.enabled` | `MERGE_ENABLED` | `true` | Merge matching lessons into one event |
-| `merging.strict_room`, `merging.strict_teacher`, `merging.strict_class` | `MERGE_STRICT_ROOM`, `MERGE_STRICT_TEACHER`, `MERGE_STRICT_CLASS` | all `true` | Whether differing rooms/teachers/classes block a merge; `false` merges anyway and lists distinct values comma-separated |
+| `merging.strict_room`, `merging.strict_teacher`, `merging.strict_class` | `MERGE_STRICT_ROOM`, `MERGE_STRICT_TEACHER`, `MERGE_STRICT_CLASS` | all `true` | Whether differing rooms/teachers/classes block a merge; `false` may merge consecutive non-overlapping lessons and lists distinct values comma-separated — overlapping lessons with differing values stay separate |
 | `merging.allow_metadata_loss` | `MERGE_ALLOW_METADATA_LOSS` | `false` | Allow merging when exam names/info texts would be lost |
 | `merging.irregular_as_normal` | `MERGE_IRREGULAR_AS_NORMAL` | `true` | Treat `irregular` lessons as normal for merging |
 | `merging.max_break_minutes` | `MERGE_MAX_BREAK_MINUTES` | `null` | Fixed maximum gap (minutes) that still merges; `null` = gap shorter than both lessons |
