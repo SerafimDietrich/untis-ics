@@ -152,6 +152,26 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(merged[0].teachers, ["STF", "WAG"])
         self.assertEqual((merged[0].start_min, merged[0].end_min), (480, 630))
 
+    def test_overlapping_different_teachers_stay_separate_when_non_strict(self):
+        lessons = [
+            make_lesson(1, DAY, 400, 450, subject="MEDT", teachers=["STF"]),
+            make_lesson(2, DAY, 530, 580, subject="MEDT", teachers=["STF"]),
+            make_lesson(3, DAY, 530, 580, subject="MEDT", teachers=["WAG"]),
+            make_lesson(4, DAY, 580, 630, subject="MEDT", teachers=["STF"]),
+            make_lesson(5, DAY, 580, 630, subject="MEDT", teachers=["WAG"]),
+        ]
+        merged = merge_lessons(lessons, merging_cfg(strict_teacher=False))
+        self.assertEqual(len(merged), 3)
+        for event in merged:
+            self.assertEqual(len(event.teachers), 1)
+        stf = [event for event in merged if event.teachers == ["STF"]]
+        wag = [event for event in merged if event.teachers == ["WAG"]]
+        self.assertEqual(len(stf), 2)
+        self.assertEqual((stf[0].start_min, stf[0].end_min), (400, 450))
+        self.assertEqual((stf[1].start_min, stf[1].end_min), (530, 630))
+        self.assertEqual(len(wag), 1)
+        self.assertEqual((wag[0].start_min, wag[0].end_min), (530, 630))
+
     def test_subject_mismatch_always_blocks(self):
         lessons = [
             make_lesson(1, DAY, 480, 530, subject="MA"),
