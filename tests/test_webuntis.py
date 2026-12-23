@@ -58,6 +58,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(lesson.teachers, ["SMI"])
         self.assertEqual(lesson.rooms, ["R101"])
         self.assertEqual(lesson.classes, ["1A"])
+        self.assertEqual(lesson.classes_long, ["Class 1A"])
         self.assertTrue(lesson.cancelled)
         self.assertFalse(lesson.exam)
         self.assertEqual(lesson.exam_name, "")

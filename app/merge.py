@@ -1,6 +1,6 @@
 import copy
 
-LIST_FIELDS = ("teachers", "teachers_long", "rooms", "rooms_long", "classes")
+LIST_FIELDS = ("teachers", "teachers_long", "rooms", "rooms_long", "classes", "classes_long")
 METADATA_FIELDS = ("exam_name", "lstext", "info", "subst_text")
 
 

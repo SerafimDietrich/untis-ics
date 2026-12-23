@@ -17,6 +17,7 @@ class Lesson:
     rooms: list = field(default_factory=list)
     rooms_long: list = field(default_factory=list)
     classes: list = field(default_factory=list)
+    classes_long: list = field(default_factory=list)
     code: str = ""
     exam: bool = False
     exam_name: str = ""

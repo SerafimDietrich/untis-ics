@@ -3,7 +3,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from app.logutil import JsonLogger
-from app.service import TimetableService, apply_subject_filter, lessons_to_events
+from app.service import TimetableService, UpstreamUnavailable, apply_subject_filter, lessons_to_events
 
 from helpers import make_cfg, make_lesson
 
@@ -66,6 +66,30 @@ class CacheTest(unittest.TestCase):
         service = make_service(cfg, client)
         with self.assertRaises(RuntimeError):
             service.get_ics()
+
+    def test_failure_backoff_without_cache(self):
+        cfg = make_cfg()
+        client = FakeClient()
+        client.error = RuntimeError("down")
+        service = make_service(cfg, client)
+        with self.assertRaises(RuntimeError):
+            service.get_ics()
+        with self.assertRaises(UpstreamUnavailable):
+            service.get_ics()
+        self.assertEqual(client.calls, 1)
+
+    def test_failure_backoff_serves_stale_without_upstream(self):
+        cfg = make_cfg()
+        client = FakeClient([make_lesson()])
+        service = make_service(cfg, client)
+        service.get_ics()
+        client.error = RuntimeError("down")
+        service._cache["fetched_at"] -= 7200
+        _, status = service.get_ics()
+        self.assertEqual(status, "stale")
+        _, status = service.get_ics()
+        self.assertEqual(status, "stale")
+        self.assertEqual(client.calls, 2)
 
 
 class DateRangeTest(unittest.TestCase):

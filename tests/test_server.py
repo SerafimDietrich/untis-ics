@@ -5,6 +5,7 @@ import unittest
 
 from app.logutil import JsonLogger
 from app.server import FeedServer
+from app.service import UpstreamUnavailable
 
 from helpers import make_cfg
 
@@ -15,9 +16,12 @@ ICS_BODY = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"
 class FakeService:
     def __init__(self):
         self.calls = 0
+        self.error = None
 
     def get_ics(self):
         self.calls += 1
+        if self.error:
+            raise self.error
         return ICS_BODY, "miss"
 
 
@@ -72,6 +76,13 @@ class ServerTest(unittest.TestCase):
         server, _ = self.start()
         status, _, _ = self.request(server, "/calendar.ics", method="POST")
         self.assertEqual(status, 404)
+
+    def test_upstream_backoff_returns_503(self):
+        server, service = self.start()
+        service.error = UpstreamUnavailable("down")
+        status, headers, _ = self.request(server, "/calendar.ics")
+        self.assertEqual(status, 503)
+        self.assertEqual(headers["Retry-After"], "3600")
 
     def test_bearer_token_required(self):
         server, _ = self.start(mutate=lambda c: c["http"].update({"bearer_token": "tok"}))

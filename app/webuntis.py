@@ -61,7 +61,7 @@ def parse_lesson(raw):
     subjects, subjects_long = _entries(raw, "su", "subject")
     teachers, teachers_long = _entries(raw, "te", "teacher")
     rooms, rooms_long = _entries(raw, "ro", "room")
-    classes, _ = _entries(raw, "kl")
+    classes, classes_long = _entries(raw, "kl")
 
     lstext = raw.get("lstext") or ""
     exam_raw = raw.get("exam")
@@ -87,6 +87,7 @@ def parse_lesson(raw):
         rooms=rooms,
         rooms_long=rooms_long,
         classes=classes,
+        classes_long=classes_long,
         code=raw.get("code") or "",
         exam=is_exam,
         exam_name=exam_name,

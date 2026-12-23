@@ -9,6 +9,10 @@ from .templates import render_template
 from .webuntis import WebUntisClient
 
 
+class UpstreamUnavailable(Exception):
+    pass
+
+
 def apply_subject_filter(lessons, tcfg):
     include = tcfg.get("subject_include") or set()
     exclude = tcfg.get("subject_exclude") or set()
@@ -65,6 +69,8 @@ class TimetableService:
         self.client = client or WebUntisClient(cfg["webuntis"], logger)
         self.tz = ZoneInfo(cfg["ics"]["timezone"])
         self._cache = None
+        self._retry_after = 0.0
+        self._last_error = None
         self._lock = threading.Lock()
 
     def date_range(self):
@@ -80,18 +86,25 @@ class TimetableService:
     def get_ics(self):
         max_age = int(self.cfg["cache"]["max_age"])
         with self._lock:
+            now = time.monotonic()
             if self._cache is not None:
-                age = time.monotonic() - self._cache["fetched_at"]
+                age = now - self._cache["fetched_at"]
                 if age < max_age:
                     self.log.info("cache_hit", age_seconds=round(age, 1), events=self._cache["count"])
                     return self._cache["ics"], "hit"
-            return self._regenerate_locked()
+            if now < self._retry_after:
+                if self._cache is not None:
+                    return self._cache["ics"], "stale"
+                raise UpstreamUnavailable(str(self._last_error))
+            return self._regenerate_locked(max_age)
 
-    def _regenerate_locked(self):
+    def _regenerate_locked(self, max_age):
         started = time.monotonic()
         try:
             ics, count = self._generate()
         except Exception as error:
+            self._last_error = error
+            self._retry_after = started + max_age
             if self._cache is not None:
                 age = time.monotonic() - self._cache["fetched_at"]
                 self.log.warning(
@@ -102,6 +115,8 @@ class TimetableService:
                 return self._cache["ics"], "stale"
             self.log.error("upstream_failed_no_cache", error=str(error))
             raise
+        self._retry_after = 0.0
+        self._last_error = None
         self._cache = {"ics": ics, "fetched_at": time.monotonic(), "count": count}
         self.log.info(
             "cache_miss_regenerated",

@@ -26,6 +26,7 @@ def build_values(lesson, tcfg, start_dt, end_dt, exam_active, cancelled_active):
         "room": room,
         "room_long": ", ".join(lesson.rooms_long or lesson.rooms) or tcfg["default_room"],
         "class": ", ".join(lesson.classes),
+        "class_long": ", ".join(lesson.classes_long or lesson.classes),
         "date": start_dt.date().isoformat(),
         "start": start_dt.strftime("%H:%M"),
         "end": end_dt.strftime("%H:%M"),

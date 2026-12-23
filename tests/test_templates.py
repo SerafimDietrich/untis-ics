@@ -69,6 +69,12 @@ class TemplateTest(unittest.TestCase):
         self.assertEqual(render("{cancelled}", lesson, cfg), "Cancelled")
         self.assertEqual(render("{cancelled}", lesson, cfg, cancelled_active=False), "")
 
+    def test_class_long_placeholder(self):
+        cfg = make_cfg()
+        lesson = make_lesson(classes_long=["Class 1A (advanced)"])
+        self.assertEqual(render("{class}|{class_long}", lesson, cfg), "1A|Class 1A (advanced)")
+        self.assertEqual(render("{class_long}", make_lesson(), cfg), "1A")
+
     def test_multiline_template_preserved(self):
         cfg = make_cfg()
         self.assertEqual(render("line1\nline2 {subject}", make_lesson(), cfg), "line1\nline2 MA")

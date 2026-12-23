@@ -3,6 +3,8 @@ import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+from .service import UpstreamUnavailable
+
 
 class FeedServer(ThreadingHTTPServer):
     daemon_threads = True
@@ -51,13 +53,17 @@ class FeedHandler(BaseHTTPRequestHandler):
                 challenge = 'Basic realm="webuntis-ics"'
             self._send(401, "unauthorized\n", headers={"WWW-Authenticate": challenge})
             return
+        max_age = int(self.server.cfg["cache"]["max_age"])
         try:
             ics, cache_status = self.server.service.get_ics()
+        except UpstreamUnavailable as error:
+            self.server.log.warning("feed_upstream_backoff", error=str(error))
+            self._send(503, "upstream unavailable; retry later\n", headers={"Retry-After": str(max_age)})
+            return
         except Exception as error:
             self.server.log.error("feed_generation_failed", error=str(error))
             self._send(502, "upstream fetch failed\n")
             return
-        max_age = int(self.server.cfg["cache"]["max_age"])
         self._send(
             200,
             ics,
