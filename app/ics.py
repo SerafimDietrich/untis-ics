@@ -1,6 +1,5 @@
 import hashlib
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
 PRODID = "-//webuntis-ics//EN"
 
@@ -54,7 +53,6 @@ def lesson_uid(lesson, cfg):
 
 def build_calendar(events, cfg, now=None):
     tz_name = cfg["ics"]["timezone"]
-    ZoneInfo(tz_name)
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
